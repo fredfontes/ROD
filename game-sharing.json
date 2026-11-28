@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 2,
+  "title": "ROD: Race of Dystopia",
+  "description": "Corrida arcade pós-apocalíptica em 3D: monte um carro de sucata, sobreviva a prensas, barris e lixo tóxico e vença o campeonato pela última vaga na nave de resgate.",
+  "defaultCaptions": {
+    "x": "Só há um assento na nave de resgate. Corra por ele em ROD: Race of Dystopia!",
+    "facebook": "ROD: Race of Dystopia — corrida arcade de sucata num planeta minerador infectado. Vença o campeonato e garanta a última vaga na nave de resgate.",
+    "reddit": "ROD: Race of Dystopia — um racer arcade 3D no navegador inspirado em POD: Planet of Death",
+    "discord": "Bora correr em ROD: Race of Dystopia? Prensas, barris explosivos e uma única vaga para escapar do planeta."
+  },
+  "assets": { "og": "assets/share/og.png", "favicon": "assets/share/favicon.png" }
+}

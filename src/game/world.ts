@@ -1,0 +1,872 @@
+import * as THREE from 'three'
+import { mulberry32 } from './ai'
+import type { TrackDef } from './data'
+import { CRUSHER_HALF_ALONG, type Barrel, type Crusher, type Pickup, type Puddle } from './hazards'
+import type { Library, ModelName } from './library'
+import type { RaceSim } from './sim'
+import { Path, Track } from './track'
+
+/**
+ * Renders one championship track around a RaceSim: road ribbons, barriers, tunnels, ramps,
+ * animated hazards, pickups and themed scenery. Pure view — gameplay lives in the sim.
+ */
+
+function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  draw(c.getContext('2d')!)
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+}
+
+let stripeTex: THREE.CanvasTexture | undefined
+const stripes = () =>
+  (stripeTex ??= canvasTexture(128, 32, g => {
+    g.fillStyle = '#d8a612'
+    g.fillRect(0, 0, 128, 32)
+    g.fillStyle = '#181512'
+    for (let x = -32; x < 160; x += 32) {
+      g.beginPath()
+      g.moveTo(x, 32)
+      g.lineTo(x + 16, 32)
+      g.lineTo(x + 32, 0)
+      g.lineTo(x + 16, 0)
+      g.fill()
+    }
+    // grime
+    for (let i = 0; i < 160; i++) {
+      g.fillStyle = `rgba(40,30,20,${Math.random() * 0.25})`
+      g.fillRect(Math.random() * 128, Math.random() * 32, 3 + Math.random() * 6, 2 + Math.random() * 4)
+    }
+  }))
+const checker = () =>
+  canvasTexture(128, 32, g => {
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 8; x++) {
+      g.fillStyle = (x + y) % 2 ? '#1a1a1a' : '#d8d2c4'
+      g.fillRect(x * 16, y * 16, 16, 16)
+    }
+  })
+
+type Seg = { x: number; y: number; z: number; tx: number; tz: number; rx: number; rz: number; s: number }
+
+function samples(p: Path, from = 0, to = p.length, step = 2): Seg[] {
+  const out: Seg[] = []
+  const n = Math.max(2, Math.ceil((to - from) / step))
+  for (let i = 0; i <= n; i++) {
+    const s = from + ((to - from) * i) / n
+    const f = p.frameAt(s)
+    out.push({ ...f, s })
+  }
+  return out
+}
+
+/** Flat ribbon between lateral offsets a..b; `keep(i)` drops individual quads. */
+function ribbon(segs: Seg[], a: number, b: number, y: number, uScale: number, vScale: number, keep?: (seg: Seg, i: number) => boolean): THREE.BufferGeometry {
+  const pos: number[] = []
+  const uv: number[] = []
+  const idx: number[] = []
+  for (let i = 0; i < segs.length - 1; i++) {
+    if (keep && !keep(segs[i], i)) continue
+    const base = pos.length / 3
+    for (const sg of [segs[i], segs[i + 1]]) {
+      pos.push(sg.x + sg.rx * a, sg.y + y, sg.z + sg.rz * a, sg.x + sg.rx * b, sg.y + y, sg.z + sg.rz * b)
+      uv.push(a * uScale, sg.s * vScale, b * uScale, sg.s * vScale)
+    }
+    // right lateral = (-tz, tx); with a<b the quad winds counter-clockwise from above.
+    idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  // make sure normals point up (winding depends on handedness of the frame)
+  const nrm = g.attributes.normal as THREE.BufferAttribute
+  if (nrm.count && nrm.getY(0) < 0) {
+    for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]
+    g.setIndex(idx)
+    g.computeVertexNormals()
+  }
+  return g
+}
+
+/** Vertical wall strip at lateral `lat` from y0 (relative to the road) down to absolute `bottom`. */
+function skirt(segs: Seg[], lat: number, top: number, bottom: number, keep?: (seg: Seg) => boolean): THREE.BufferGeometry {
+  const pos: number[] = []
+  const uv: number[] = []
+  const idx: number[] = []
+  for (let i = 0; i < segs.length - 1; i++) {
+    if (keep && !keep(segs[i])) continue
+    const base = pos.length / 3
+    for (const sg of [segs[i], segs[i + 1]]) {
+      const x = sg.x + sg.rx * lat
+      const z = sg.z + sg.rz * lat
+      pos.push(x, sg.y + top, z, x, bottom, z)
+      uv.push(sg.s / 6, (sg.y + top - bottom) / 6, sg.s / 6, 0)
+    }
+    idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
+
+const mesh = (g: THREE.BufferGeometry, m: THREE.Material, cast = false, receive = true) => {
+  const o = new THREE.Mesh(g, m)
+  o.castShadow = cast
+  o.receiveShadow = receive
+  return o
+}
+
+type CrusherView = { c: Crusher; hammer: THREE.Object3D; drop: number; lamps: THREE.MeshStandardMaterial }
+type SmokeSource = { x: number; y: number; z: number; color: number; rate: number; size: number }
+
+export class World {
+  readonly group = new THREE.Group()
+  readonly track: Track
+  readonly def: TrackDef
+  readonly sun: THREE.DirectionalLight
+  readonly hemi: THREE.HemisphereLight
+  readonly smoke: SmokeSource[] = []
+  private crushers: CrusherView[] = []
+  private barrels: { b: Barrel; o: THREE.Object3D }[] = []
+  private pickups: { p: Pickup; o: THREE.Object3D; base: number }[] = []
+  private puddles: { p: Puddle; m: THREE.MeshStandardMaterial }[] = []
+  private startLamps: THREE.MeshStandardMaterial[] = []
+  private glowMats: THREE.MeshStandardMaterial[] = []
+  private rng: () => number
+  private boxes: { x: number; z: number; r: number }[] = []
+
+  constructor(private readonly lib: Library, sim: RaceSim, quality: 'low' | 'medium' | 'high') {
+    this.track = sim.track
+    this.def = sim.track.def
+    this.rng = mulberry32(this.def.id.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0)
+    const th = this.def.theme
+    this.hemi = new THREE.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2] * 1.6)
+    this.sun = new THREE.DirectionalLight(th.sun, th.sunIntensity)
+    this.sun.position.set(120, 180, 60)
+    this.sun.castShadow = quality !== 'low'
+    const sc = this.sun.shadow.camera
+    sc.left = sc.bottom = -60
+    sc.right = sc.top = 60
+    sc.near = 10
+    sc.far = 420
+    this.sun.shadow.bias = -0.0006
+    this.sun.shadow.normalBias = 0.04
+    this.group.add(this.hemi, this.sun, this.sun.target)
+    this.buildSky()
+    this.buildGround()
+    this.track.paths.forEach(p => this.buildPath(p))
+    this.buildTunnels()
+    this.buildRamps()
+    this.buildStart()
+    this.buildCrushers(sim.crushers)
+    this.buildPuddles(sim.puddles)
+    this.buildBarrels(sim.barrels)
+    this.buildPickups(sim.pickups)
+    this.buildShip()
+    this.buildProps(quality)
+  }
+
+  /** Scene background, fog and sky dome. */
+  applyEnvironment(scene: THREE.Scene): void {
+    const th = this.def.theme
+    scene.background = new THREE.Color(th.fog)
+    scene.fog = new THREE.FogExp2(th.fog, th.fogDensity)
+  }
+
+  private buildSky(): void {
+    const th = this.def.theme
+    const geo = new THREE.SphereGeometry(1600, 32, 16)
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { top: { value: new THREE.Color(th.sky[0]) }, horizon: { value: new THREE.Color(th.sky[1]) }, haze: { value: new THREE.Color(th.fog) } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 haze; varying vec3 vP;
+        void main(){ float h = vP.y; vec3 c = mix(horizon, top, smoothstep(0.0, 0.55, h)); c = mix(haze, c, smoothstep(-0.05, 0.12, h));
+        gl_FragColor = vec4(c, 1.0); }`,
+    })
+    const sky = new THREE.Mesh(geo, mat)
+    sky.renderOrder = -10
+    sky.frustumCulled = false
+    sky.name = 'sky'
+    this.group.add(sky)
+    // distant ridge silhouettes
+    const ridge = new THREE.CylinderGeometry(1, 1, 1, 96, 1, true)
+    const pos = ridge.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) > 0) {
+        const a = Math.atan2(pos.getZ(i), pos.getX(i))
+        const h = 0.55 + 0.3 * Math.sin(a * 5 + 1) + 0.18 * Math.sin(a * 13 + 2) + 0.1 * Math.sin(a * 29)
+        pos.setY(i, h)
+      } else pos.setY(i, -0.2)
+    }
+    ridge.computeVertexNormals()
+    const R = this.def.radius * 4.5
+    const m = new THREE.Mesh(ridge, new THREE.MeshStandardMaterial({ color: th.mountains, roughness: 1, flatShading: true, side: THREE.DoubleSide }))
+    m.scale.set(R, 150, R)
+    m.position.y = this.track.groundY
+    this.group.add(m)
+  }
+
+  private buildGround(): void {
+    const th = this.def.theme
+    const size = this.def.radius * 10
+    const g = new THREE.PlaneGeometry(size, size, 1, 1)
+    g.rotateX(-Math.PI / 2)
+    const mat = this.lib.material(th.ground, { color: th.groundTint, repeat: [size / 14, size / 14] })
+    const ground = mesh(g, mat)
+    ground.position.y = this.track.groundY
+    this.group.add(ground)
+  }
+
+  private barrierMat(): THREE.MeshStandardMaterial {
+    const th = this.def.theme
+    return this.lib.material(th.barrier, { color: th.barrier === 'concrete' ? 0xb0aaa0 : 0x9a8a7a, metalness: th.barrier === 'concrete' ? 0 : 0.4, roughness: 0.9 })
+  }
+
+  private buildPath(p: Path): void {
+    const segs = samples(p, 0, p.length, 2)
+    const hw = p.hw
+    const road = this.lib.material('asphalt', { color: 0xc8c0b6, roughness: 0.95 })
+    if (p.index > 0) {
+      road.polygonOffset = true
+      road.polygonOffsetFactor = -1
+      road.polygonOffsetUnits = -2
+    }
+    this.group.add(mesh(ribbon(segs, -hw - 0.4, hw + 0.4, p.index > 0 ? 0.015 : 0, 1 / 7, 1 / 7), road))
+    // Hazard-striped curbs, dropped where another corridor overlaps (junction mouths stay open).
+    const open = (side: number) => (sg: Seg) => {
+      const lat = side * (hw + 0.4)
+      return !this.track.coveredByOther(sg.x + sg.rx * lat, sg.z + sg.rz * lat, p.index, -1.2)
+    }
+    const curbMat = new THREE.MeshStandardMaterial({ map: stripes(), roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })
+    for (const side of [-1, 1]) {
+      const keep = open(side)
+      const a = side < 0 ? -hw - 0.4 : hw - 0.6
+      const b = side < 0 ? -hw + 0.6 : hw + 0.4
+      const g = ribbon(segs, a, b, 0.03, 1, 1 / 4, sg => keep(sg))
+      // stripe texture runs along the road
+      const uvA = g.attributes.uv as THREE.BufferAttribute
+      for (let i = 0; i < uvA.count; i++) uvA.setXY(i, uvA.getY(i), i % 2)
+      this.group.add(mesh(g, curbMat))
+    }
+    // Barrier blocks along each edge (instanced).
+    const bMat = this.barrierMat()
+    const blocks: THREE.Matrix4[] = []
+    const q = new THREE.Quaternion()
+    const up = new THREE.Vector3(0, 1, 0)
+    for (const side of [-1, 1]) {
+      const keep = open(side)
+      for (let i = 0; i < segs.length - 1; i += 2) {
+        const sg = segs[i]
+        if (!keep(sg)) continue
+        const lat = side * (hw + 0.9)
+        q.setFromAxisAngle(up, Math.atan2(sg.tx, sg.tz))
+        blocks.push(new THREE.Matrix4().compose(new THREE.Vector3(sg.x + sg.rx * lat, sg.y + 0.55, sg.z + sg.rz * lat), q, new THREE.Vector3(1, 1, 1)))
+      }
+    }
+    const bg = new THREE.BoxGeometry(0.9, 1.1, 4.1)
+    const inst = new THREE.InstancedMesh(bg, bMat, blocks.length)
+    blocks.forEach((m, i) => inst.setMatrixAt(i, m))
+    inst.castShadow = true
+    inst.receiveShadow = true
+    this.group.add(inst)
+    // Retaining walls from the road edge down to the ground so raised sections look solid.
+    const wallMat = this.lib.material('concrete', { color: 0x8c857a, side: THREE.DoubleSide })
+    for (const side of [-1, 1]) this.group.add(mesh(skirt(segs, side * (hw + 0.4), 0, this.track.groundY - 1), wallMat))
+    // Lamps every ~45 m along the outside of the main loop.
+    for (const sg of segs) this.boxes.push({ x: sg.x, z: sg.z, r: hw + 2 })
+  }
+
+  private buildTunnels(): void {
+    const main = this.track.main
+    const mat = this.lib.material('concrete', { color: 0x77726a, side: THREE.DoubleSide, repeat: [1, 1] })
+    const lightMat = new THREE.MeshStandardMaterial({ color: 0xffe7b0, emissive: 0xffd890, emissiveIntensity: 1.3 })
+    this.glowMats.push(lightMat)
+    for (const [a, b] of this.def.tunnels) {
+      const segs = samples(main, a * main.length, b * main.length, 2)
+      const R = main.hw + 1.6
+      const H = 8
+      const K = 12
+      const pos: number[] = []
+      const uv: number[] = []
+      const idx: number[] = []
+      segs.forEach((sg, i) => {
+        for (let k = 0; k <= K; k++) {
+          const ang = (k / K) * Math.PI
+          const lat = Math.cos(ang) * R
+          pos.push(sg.x + sg.rx * lat, sg.y + Math.sin(ang) * H, sg.z + sg.rz * lat)
+          uv.push(k / 2, sg.s / 6)
+          if (i > 0 && k > 0) {
+            const c = i * (K + 1) + k
+            const p0 = c - (K + 1)
+            idx.push(p0 - 1, p0, c - 1, p0, c, c - 1)
+          }
+        }
+      })
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+      g.setIndex(idx)
+      g.computeVertexNormals()
+      const t = mesh(g, mat, true)
+      this.group.add(t)
+      // ceiling light strips + portal frames
+      const lg = new THREE.BoxGeometry(0.5, 0.15, 2.4)
+      const n = Math.floor(segs.length / 4)
+      const lights = new THREE.InstancedMesh(lg, lightMat, n)
+      const q = new THREE.Quaternion()
+      for (let i = 0; i < n; i++) {
+        const sg = segs[i * 4 + 2] ?? segs[segs.length - 1]
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(sg.tx, sg.tz))
+        lights.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(sg.x, sg.y + H - 0.2, sg.z), q, new THREE.Vector3(1, 1, 1)))
+      }
+      this.group.add(lights)
+      for (const sg of [segs[0], segs[segs.length - 1]]) {
+        const frame = new THREE.Group()
+        const pm = this.lib.material('rust', { color: 0x8a6a50, metalness: 0.4 })
+        const top = mesh(new THREE.BoxGeometry(R * 2 + 3, 2.2, 1.6), pm, true)
+        top.position.y = H + 0.6
+        frame.add(top)
+        const sign = mesh(new THREE.PlaneGeometry(R * 1.6, 1.1), new THREE.MeshStandardMaterial({ map: stripes(), roughness: 0.8 }))
+        sign.position.set(0, H - 0.3, 0.82)
+        frame.add(sign)
+        const sign2 = sign.clone()
+        sign2.position.z = -0.82
+        sign2.rotation.y = Math.PI
+        frame.add(sign2)
+        for (const s of [-1, 1]) {
+          const leg = mesh(new THREE.BoxGeometry(1.6, H + 2, 1.6), pm, true)
+          leg.position.set(s * (R + 0.6), (H + 2) / 2 - 1, 0)
+          frame.add(leg)
+        }
+        frame.position.set(sg.x, sg.y, sg.z)
+        frame.rotation.y = Math.atan2(sg.tx, sg.tz)
+        // frame local +x must match road right (-tz, tx) → rotate so local x = right: heading convention gives right = (-cos h, sin h)… use explicit basis
+        frame.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(sg.rx, 0, sg.rz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(sg.tx, 0, sg.tz)))
+        this.group.add(frame)
+      }
+    }
+  }
+
+  private buildRamps(): void {
+    const mat = this.lib.material('plate', { color: 0xb0a898, metalness: 0.6, roughness: 0.55 })
+    const side = this.lib.material('rust', { color: 0x7a5a44 })
+    for (const p of this.track.paths) {
+      for (const r of p.ramps) {
+        const segs = samples(p, r.s0, r.s1, 1)
+        const top: number[] = []
+        const uv: number[] = []
+        const idx: number[] = []
+        const sides: number[] = []
+        const sidx: number[] = []
+        segs.forEach((sg, i) => {
+          const h = p.rampHeight(Math.min(r.s1 - 1e-3, sg.s), (r.lat0 + r.lat1) / 2) + 0.02
+          for (const lat of [r.lat0, r.lat1]) {
+            top.push(sg.x + sg.rx * lat, sg.y + h, sg.z + sg.rz * lat)
+            uv.push(lat / 3, (sg.s - r.s0) / 3)
+            sides.push(sg.x + sg.rx * lat, sg.y + h, sg.z + sg.rz * lat, sg.x + sg.rx * lat, sg.y, sg.z + sg.rz * lat)
+          }
+          if (i > 0) {
+            const b = i * 2
+            idx.push(b - 2, b - 1, b, b - 1, b + 1, b)
+            const sb = i * 4
+            sidx.push(sb - 4, sb - 3, sb, sb - 3, sb + 1, sb, sb - 2, sb + 2, sb - 1, sb - 1, sb + 2, sb + 3)
+          }
+        })
+        // rear face
+        const last = segs[segs.length - 1]
+        const sb = sides.length / 3
+        const h = r.h
+        for (const lat of [r.lat0, r.lat1]) sides.push(last.x + last.rx * lat, last.y + h, last.z + last.rz * lat, last.x + last.rx * lat, last.y - 0.2, last.z + last.rz * lat)
+        sidx.push(sb, sb + 1, sb + 2, sb + 1, sb + 3, sb + 2)
+        const g = new THREE.BufferGeometry()
+        g.setAttribute('position', new THREE.Float32BufferAttribute(top, 3))
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+        g.setIndex(idx)
+        g.computeVertexNormals()
+        const tm = mesh(g, mat, true)
+        tm.material.side = THREE.DoubleSide
+        this.group.add(tm)
+        const sg = new THREE.BufferGeometry()
+        sg.setAttribute('position', new THREE.Float32BufferAttribute(sides, 3))
+        sg.setAttribute('uv', new THREE.Float32BufferAttribute(sides.map((_, i) => (i % 3) * 0.1), 2).clone())
+        sg.setIndex(sidx)
+        sg.computeVertexNormals()
+        const sm = mesh(sg, side)
+        sm.material.side = THREE.DoubleSide
+        this.group.add(sm)
+        // warning chevrons before the ramp
+        const f = p.frameAt(r.s0 - 0.6)
+        const chev = mesh(new THREE.PlaneGeometry(r.lat1 - r.lat0, 1.2), new THREE.MeshStandardMaterial({ map: stripes(), roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }))
+        chev.rotation.x = -Math.PI / 2
+        const holder = new THREE.Group()
+        holder.add(chev)
+        const mid = (r.lat0 + r.lat1) / 2
+        holder.position.set(f.x + f.rx * mid, f.y + 0.04, f.z + f.rz * mid)
+        holder.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(f.rx, 0, f.rz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(f.tx, 0, f.tz)))
+        this.group.add(holder)
+      }
+    }
+  }
+
+  private basis(f: { tx: number; tz: number; rx: number; rz: number }): THREE.Quaternion {
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(f.rx, 0, f.rz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(f.tx, 0, f.tz)))
+  }
+
+  private buildStart(): void {
+    const main = this.track.main
+    const f = main.frameAt(0)
+    const hw = main.hw
+    const g = new THREE.Group()
+    g.position.set(f.x, f.y, f.z)
+    g.quaternion.copy(this.basis(f))
+    const steel = this.lib.material('metal', { color: 0x6a6a6a, metalness: 0.6, roughness: 0.6 })
+    for (const s of [-1, 1]) {
+      const leg = mesh(new THREE.BoxGeometry(1.2, 9, 1.2), steel, true)
+      leg.position.set(s * (hw + 2), 4.5, 0)
+      g.add(leg)
+    }
+    const beam = mesh(new THREE.BoxGeometry(hw * 2 + 5.2, 1.6, 1.4), steel, true)
+    beam.position.y = 8.6
+    g.add(beam)
+    const banner = mesh(new THREE.PlaneGeometry(hw * 2, 1.1), new THREE.MeshStandardMaterial({ map: checker(), roughness: 0.8 }))
+    banner.position.set(0, 7.3, -0.72)
+    banner.rotation.y = Math.PI
+    g.add(banner)
+    for (let i = 0; i < 5; i++) {
+      const m = new THREE.MeshStandardMaterial({ color: 0x220808, emissive: 0xff2a10, emissiveIntensity: 0, roughness: 0.5 })
+      this.startLamps.push(m)
+      const lamp = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 14), m)
+      lamp.rotation.x = Math.PI / 2
+      lamp.position.set((i - 2) * 1.4, 8.6, -0.8)
+      g.add(lamp)
+    }
+    const line = mesh(new THREE.PlaneGeometry(hw * 2, 1.6), new THREE.MeshStandardMaterial({ map: checker(), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }))
+    line.rotation.x = -Math.PI / 2
+    line.position.y = 0.03
+    g.add(line)
+    this.group.add(g)
+  }
+
+  /** Start lights: `lit` red lamps (0..5); `green` switches all to green. */
+  setStartLights(lit: number, green: boolean): void {
+    this.startLamps.forEach((m, i) => {
+      if (green) {
+        m.emissive.setHex(0x30ff60)
+        m.emissiveIntensity = 2
+      } else {
+        m.emissive.setHex(0xff2a10)
+        m.emissiveIntensity = i < lit ? 2.2 : 0
+      }
+    })
+  }
+
+  private buildCrushers(list: Crusher[]): void {
+    const src = this.lib.models.get('crusher')
+    for (const c of list) {
+      const root = new THREE.Group()
+      const at = c.at
+      root.position.set(at.x, at.y, at.z)
+      root.rotation.y = Math.atan2(-at.tz, at.tx)
+      const lamps = new THREE.MeshStandardMaterial({ color: 0x300a04, emissive: 0xff3010, emissiveIntensity: 0, roughness: 0.4 })
+      let hammer: THREE.Object3D
+      let drop = 9
+      if (src) {
+        const S = 28
+        const { frame, ham } = splitCrusher(src)
+        frame.scale.setScalar(S)
+        ham.scale.setScalar(S)
+        frame.position.y = 0.49 * S
+        const holder = new THREE.Group()
+        holder.position.y = 0.49 * S
+        holder.add(ham)
+        root.add(frame)
+        root.add(holder)
+        hammer = holder
+        const hb = new THREE.Box3().setFromObject(ham)
+        drop = Math.max(2, -0.13 * S + 0.49 * S - 0.2)
+        if (Number.isFinite(hb.min.y)) drop = Math.max(2, hb.min.y + 0.49 * S - 0.25)
+      } else {
+        const steel = this.lib.material('rust', { color: 0x8a6040, metalness: 0.5 })
+        for (const s of [-1, 1]) {
+          const leg = mesh(new THREE.BoxGeometry(2.2, 14, 2.2), steel, true)
+          leg.position.set(0, 7, s * 10)
+          root.add(leg)
+        }
+        const top = mesh(new THREE.BoxGeometry(3, 2, 22), steel, true)
+        top.position.y = 14
+        root.add(top)
+        const h = mesh(new THREE.BoxGeometry(CRUSHER_HALF_ALONG * 2, 3, 13), this.lib.material('plate', { color: 0x999999, metalness: 0.7 }), true)
+        hammer = new THREE.Group()
+        h.position.y = 1.5
+        hammer.add(h)
+        hammer.position.y = 0
+        root.add(hammer)
+        hammer.position.y = 9
+        drop = 9
+      }
+      hammer.userData.base = hammer.position.y
+      // warning beacons on both legs
+      for (const s of [-1, 1]) {
+        const b = mesh(new THREE.SphereGeometry(0.55, 12, 8), lamps)
+        b.position.set(0, 3.2, s * 9.2)
+        root.add(b)
+      }
+      // stripes on the road under the hammer
+      const pad = mesh(new THREE.PlaneGeometry(CRUSHER_HALF_ALONG * 2, this.track.main.hw * 2), new THREE.MeshStandardMaterial({ map: stripes(), roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, transparent: true, opacity: 0.85 }))
+      pad.rotation.x = -Math.PI / 2
+      pad.position.y = 0.035
+      root.add(pad)
+      this.group.add(root)
+      this.crushers.push({ c, hammer, drop, lamps })
+    }
+  }
+
+  private buildPuddles(list: Puddle[]): void {
+    for (const p of list) {
+      const m = new THREE.MeshStandardMaterial({ color: 0x2e5a12, emissive: 0x58c21a, emissiveIntensity: 0.55, roughness: 0.15, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })
+      const g = new THREE.CircleGeometry(p.r, 28)
+      const pos = g.attributes.position as THREE.BufferAttribute
+      for (let i = 1; i < pos.count; i++) {
+        const a = Math.atan2(pos.getY(i), pos.getX(i))
+        const k = 1 + 0.12 * Math.sin(a * 3 + p.r) + 0.08 * Math.sin(a * 7)
+        pos.setXY(i, pos.getX(i) * k, pos.getY(i) * k)
+      }
+      g.rotateX(-Math.PI / 2)
+      const o = mesh(g, m)
+      o.position.set(p.at.x, p.at.y + 0.05, p.at.z)
+      this.group.add(o)
+      this.puddles.push({ p, m })
+      this.smoke.push({ x: p.at.x, y: p.at.y, z: p.at.z, color: 0x6aa040, rate: 1.2, size: 2.4 })
+    }
+  }
+
+  private place(name: ModelName, height: number | null, scale: number | null): THREE.Object3D | null {
+    const src = this.lib.models.get(name)
+    if (!src) return null
+    const o = src.clone(true)
+    if (height !== null || scale !== null) {
+      const b = new THREE.Box3().setFromObject(src)
+      const s = scale ?? height! / Math.max(1e-3, b.max.y - b.min.y)
+      o.scale.setScalar(s)
+      o.position.y = -b.min.y * s
+    }
+    const w = new THREE.Group()
+    w.add(o)
+    return w
+  }
+
+  private buildBarrels(list: Barrel[]): void {
+    for (const b of list) {
+      const o = this.place('toxicBarrel', 1.35, null) ?? mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.3, 12), new THREE.MeshStandardMaterial({ color: 0xb8a020 }), true)
+      o.position.set(b.x, b.y, b.z)
+      o.rotation.y = this.rng() * Math.PI * 2
+      this.group.add(o)
+      this.barrels.push({ b, o })
+    }
+  }
+
+  private buildPickups(list: Pickup[]): void {
+    const mats = {
+      repair: new THREE.MeshStandardMaterial({ color: 0x2a6a3a, emissive: 0x3aff6a, emissiveIntensity: 0.65, roughness: 0.5 }),
+      nitro: new THREE.MeshStandardMaterial({ color: 0x1a4a6a, emissive: 0x3ac8ff, emissiveIntensity: 0.75, roughness: 0.4, metalness: 0.3 }),
+      scrap: new THREE.MeshStandardMaterial({ color: 0x8a6a20, emissive: 0xffb020, emissiveIntensity: 0.45, roughness: 0.45, metalness: 0.8 }),
+    }
+    this.glowMats.push(...Object.values(mats))
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })
+    for (const p of list) {
+      const g = new THREE.Group()
+      const k = p.def.type
+      const m = mats[k]
+      if (k === 'repair') {
+        g.add(mesh(new THREE.BoxGeometry(1.4, 0.45, 0.45), m, true))
+        g.add(mesh(new THREE.BoxGeometry(0.45, 1.4, 0.45), m, true))
+      } else if (k === 'nitro') {
+        const c = mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.3, 14), m, true)
+        g.add(c)
+        const cap = mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 10), m)
+        cap.position.y = 0.8
+        g.add(cap)
+      } else {
+        g.add(mesh(new THREE.TorusGeometry(0.55, 0.2, 6, 10), m, true))
+      }
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 24), ringMat.clone())
+      ;(ring.material as THREE.MeshBasicMaterial).color.setHex((m.emissive as THREE.Color).getHex())
+      ring.rotation.x = -Math.PI / 2
+      ring.position.y = -1.3
+      const holder = new THREE.Group()
+      holder.add(g)
+      holder.add(ring)
+      const base = p.at.y + 1.4
+      holder.position.set(p.at.x, base, p.at.z)
+      this.group.add(holder)
+      this.pickups.push({ p, o: holder, base })
+    }
+  }
+
+  private buildShip(): void {
+    const ship = this.place('ship', null, 46)
+    const glow = new THREE.MeshStandardMaterial({ color: 0x103040, emissive: 0x46c8ff, emissiveIntensity: 1.4 })
+    this.glowMats.push(glow)
+    if (this.def.props === 'launch') {
+      const y = this.track.groundY
+      const padR = 34
+      const pad = mesh(new THREE.CylinderGeometry(padR, padR + 2, 1.2, 40), this.lib.material('concrete', { color: 0x9a9a9a, repeat: [4, 4] }))
+      pad.position.set(0, y + 0.6, 0)
+      this.group.add(pad)
+      const ring = mesh(new THREE.RingGeometry(padR - 3, padR - 1.5, 48), new THREE.MeshStandardMaterial({ map: stripes(), roughness: 0.8 }))
+      ring.rotation.x = -Math.PI / 2
+      ring.position.set(0, y + 1.22, 0)
+      this.group.add(ring)
+      if (ship) {
+        ship.position.set(0, y + 1.2, 0)
+        ship.rotation.y = 0.6
+        this.group.add(ship)
+      }
+      this.boxes.push({ x: 0, z: 0, r: padR + 4 })
+      for (let i = 0; i < 4; i++) this.smoke.push({ x: Math.cos(i * 1.57) * 18, y: y + 2, z: Math.sin(i * 1.57) * 18, color: 0x8a90a0, rate: 2, size: 5 })
+      return
+    }
+    // Elsewhere the ship hovers far out past the start line, the goal always on the horizon.
+    const f = this.track.main.frameAt(this.track.length * 0.97)
+    const out = Math.sign(f.x * f.rx + f.z * f.rz) || 1
+    const d = this.def.radius * 0.9
+    if (ship) {
+      ship.position.set(f.x + f.rx * out * d, this.track.maxY + 38, f.z + f.rz * out * d)
+      ship.rotation.y = Math.atan2(f.tx, f.tz) - Math.PI / 2
+      this.group.add(ship)
+      const eng = mesh(new THREE.SphereGeometry(3.4, 14, 10), glow)
+      eng.position.set(ship.position.x, ship.position.y - 2, ship.position.z)
+      eng.scale.y = 0.35
+      this.group.add(eng)
+    }
+  }
+
+  private freeSpot(x: number, z: number, r: number): boolean {
+    for (const b of this.boxes) if ((b.x - x) ** 2 + (b.z - z) ** 2 < (b.r + r) ** 2) return false
+    return this.track.clearance(x, z) > r + 3
+  }
+
+  /** Scatter a model or procedural object near the track on free ground. */
+  private scatter(n: number, r: number, near: [number, number], make: () => THREE.Object3D | null, align = true): void {
+    const main = this.track.main
+    let placed = 0
+    for (let tries = 0; tries < n * 12 && placed < n; tries++) {
+      const s = this.rng() * main.length
+      const f = main.frameAt(s)
+      const side = this.rng() < 0.5 ? -1 : 1
+      const off = main.hw + near[0] + this.rng() * (near[1] - near[0])
+      const x = f.x + f.rx * side * off
+      const z = f.z + f.rz * side * off
+      if (!this.freeSpot(x, z, r)) continue
+      const o = make()
+      if (!o) return
+      o.position.set(x, this.track.groundY, z)
+      o.rotation.y = align ? Math.atan2(f.tx, f.tz) + (this.rng() - 0.5) * 0.6 : this.rng() * Math.PI * 2
+      this.group.add(o)
+      this.boxes.push({ x, z, r })
+      placed++
+    }
+  }
+
+  private buildProps(quality: 'low' | 'medium' | 'high'): void {
+    const k = quality === 'low' ? 0.55 : quality === 'medium' ? 0.8 : 1
+    const n = (v: number) => Math.max(1, Math.round(v * k))
+    const th = this.def.theme
+    const main = this.track.main
+    // Street lamps on posts along the outer edge, standing on the barrier line.
+    const lampSrc = this.lib.models.get('lamp')
+    const lampGlow = new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: th.accent, emissiveIntensity: 1.1 })
+    this.glowMats.push(lampGlow)
+    if (lampSrc) {
+      for (let s = 20; s < main.length; s += 52) {
+        const f = main.frameAt(s)
+        const out = Math.sign(f.x * f.rx + f.z * f.rz) || 1
+        const lat = out * (main.hw + 2.2)
+        const x = f.x + f.rx * lat
+        const z = f.z + f.rz * lat
+        if (this.track.coveredByOther(x, z, 0, -2)) continue
+        const o = this.place('lamp', null, 1.6)!
+        o.position.set(x, f.y, z)
+        o.rotation.y = Math.atan2(f.tx, f.tz) + (out > 0 ? -Math.PI / 2 : Math.PI / 2)
+        this.group.add(o)
+        const bulb = mesh(new THREE.SphereGeometry(0.35, 8, 6), lampGlow)
+        bulb.position.set(x - f.rx * out * 1.4, f.y + 5.9, z - f.rz * out * 1.4)
+        this.group.add(bulb)
+      }
+    }
+    const theme = this.def.props
+    const steel = this.lib.material('metal', { color: 0x7a7470, metalness: 0.5, roughness: 0.75 })
+    const rust = this.lib.material('rust', { color: 0x9a7a60, metalness: 0.3 })
+    const conc = this.lib.material('concrete', { color: 0x9a948a })
+    const box = (w: number, h: number, d: number, m: THREE.Material) => {
+      const o = mesh(new THREE.BoxGeometry(w, h, d), m, true)
+      o.position.y = h / 2
+      const g = new THREE.Group()
+      g.add(o)
+      return g
+    }
+    const silo = (r: number, h: number, m: THREE.Material) => {
+      const g = new THREE.Group()
+      const c = mesh(new THREE.CylinderGeometry(r, r, h, 18), m, true)
+      c.position.y = h / 2
+      g.add(c)
+      const top = mesh(new THREE.SphereGeometry(r, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), m, true)
+      top.position.y = h
+      g.add(top)
+      return g
+    }
+    const chimney = (r: number, h: number) => {
+      const g = new THREE.Group()
+      const c = mesh(new THREE.CylinderGeometry(r * 0.7, r, h, 14), conc, true)
+      c.position.y = h / 2
+      g.add(c)
+      for (let i = 0; i < 3; i++) {
+        const band = mesh(new THREE.CylinderGeometry(r * 0.78 - i * 0.05 * r, r * 0.8 - i * 0.05 * r, 1.4, 14), new THREE.MeshStandardMaterial({ map: stripes(), roughness: 0.8 }))
+        band.position.y = h * (0.55 + i * 0.15)
+        g.add(band)
+      }
+      return g
+    }
+    const hall = (w: number, h: number, d: number, m: THREE.Material) => {
+      const g = box(w, h, d, m)
+      const roof = mesh(new THREE.CylinderGeometry(w / 2, w / 2, d, 16, 1, false, 0, Math.PI), steel, true)
+      roof.rotation.z = Math.PI / 2
+      roof.rotation.y = Math.PI / 2
+      roof.position.y = h
+      g.add(roof)
+      return g
+    }
+    const ship = (name: ModelName, h: number | null, s: number | null) => () => this.place(name, h, s)
+    // Near-track clutter
+    this.scatter(n(16), 1.2, [4, 12], ship('barrel', null, 1.4), false)
+    this.scatter(n(8), 1.5, [4, 14], ship('box', null, 1.3))
+    this.scatter(n(6), 2, [5, 16], ship('generator', null, 1.6))
+    this.scatter(n(6), 1.2, [4, 12], ship('propane', null, 1.6), false)
+    this.scatter(n(5), 7, [10, 40], ship('hauler', null, 13))
+    if (theme === 'mine') {
+      this.scatter(n(6), 8, [16, 60], ship('drill', 26, null))
+      this.scatter(n(10), 10, [30, 120], () => hall(14 + this.rng() * 10, 9 + this.rng() * 8, 20 + this.rng() * 14, rust))
+      this.scatter(n(8), 7, [20, 90], () => box(6 + this.rng() * 8, 4 + this.rng() * 6, 6 + this.rng() * 8, rust), false)
+    } else if (theme === 'refinery') {
+      this.scatter(n(16), 9, [14, 90], () => silo(4 + this.rng() * 5, 10 + this.rng() * 18, steel), false)
+      this.scatter(n(6), 8, [18, 80], ship('drill', 22, null))
+      this.scatter(n(8), 10, [30, 120], () => hall(16, 10, 26, rust))
+    } else if (theme === 'foundry') {
+      this.scatter(n(10), 6, [18, 100], () => {
+        const g = chimney(3 + this.rng() * 2, 30 + this.rng() * 25)
+        return g
+      }, false)
+      this.scatter(n(10), 12, [25, 120], () => hall(18 + this.rng() * 8, 12 + this.rng() * 6, 28, rust))
+      this.scatter(n(6), 6, [14, 50], () => silo(4, 8, rust), false)
+    } else {
+      this.scatter(n(8), 14, [26, 120], () => hall(26, 14, 34, steel))
+      this.scatter(n(10), 5, [14, 60], () => box(4, 3 + this.rng() * 3, 8, steel))
+      this.scatter(n(6), 8, [20, 80], () => silo(5, 14, conc), false)
+    }
+    // Chimney smoke sources: tall procedural chimneys smoke from the top.
+    this.group.traverse(o => {
+      if (o.userData.smoke) this.smoke.push(o.userData.smoke)
+    })
+    if (theme === 'foundry') {
+      for (const b of this.boxes.slice(-40)) {
+        if (b.r === 6) this.smoke.push({ x: b.x, y: this.track.groundY + 45, z: b.z, color: 0x3a2a24, rate: 1.4, size: 7 })
+      }
+    }
+    if (theme === 'refinery' || theme === 'mine') {
+      // flare stacks
+      for (let i = 0; i < 3; i++) {
+        const s = this.rng() * main.length
+        const f = main.frameAt(s)
+        const out = Math.sign(f.x * f.rx + f.z * f.rz) || 1
+        const x = f.x + f.rx * out * (main.hw + 70)
+        const z = f.z + f.rz * out * (main.hw + 70)
+        if (!this.freeSpot(x, z, 3)) continue
+        const g = chimney(1.6, 34)
+        g.position.set(x, this.track.groundY, z)
+        this.group.add(g)
+        this.boxes.push({ x, z, r: 3 })
+        this.smoke.push({ x, y: this.track.groundY + 36, z, color: theme === 'refinery' ? 0x9aff4a : 0xff9a3a, rate: 6, size: 2.2 })
+      }
+    }
+  }
+
+  /** Per-frame view update from the simulation state. */
+  update(t: number, dt: number): void {
+    for (const v of this.crushers) {
+      const h = v.c.height(t)
+      v.hammer.position.y = (v.hammer.userData.base as number) - v.drop * (1 - h)
+      const warn = v.c.warning(t)
+      v.lamps.emissiveIntensity = warn ? (Math.sin(t * 22) > 0 ? 2.4 : 0.2) : h < 0.05 ? 1.2 : 0.15
+    }
+    for (const { b, o } of this.barrels) o.visible = b.alive
+    for (const { p, o, base } of this.pickups) {
+      o.visible = p.alive
+      if (!p.alive) continue
+      o.children[0].rotation.y = t * 2.2
+      o.position.y = base + Math.sin(t * 2.5 + p.at.s) * 0.25
+    }
+    for (const { m } of this.puddles) m.emissiveIntensity = 0.45 + Math.sin(t * 2.3) * 0.12
+    void dt
+  }
+
+  dispose(): void {
+    this.group.traverse(o => {
+      const m = o as THREE.Mesh
+      if (m.isMesh && !m.userData.shared) {
+        m.geometry?.dispose()
+      }
+    })
+  }
+}
+
+/** Split the crusher GLB into the static gantry and the hammer by triangle centroid. */
+function splitCrusher(src: THREE.Object3D): { frame: THREE.Group; ham: THREE.Group } {
+  const frame = new THREE.Group()
+  const ham = new THREE.Group()
+  src.updateMatrixWorld(true)
+  src.traverse(o => {
+    const m = o as THREE.Mesh
+    if (!m.isMesh) return
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+    g.applyMatrix4(m.matrixWorld)
+    const pos = g.attributes.position as THREE.BufferAttribute
+    const keepA: number[] = []
+    const keepB: number[] = []
+    for (let t = 0; t < pos.count; t += 3) {
+      const cy = (pos.getY(t) + pos.getY(t + 1) + pos.getY(t + 2)) / 3
+      const cz = (pos.getZ(t) + pos.getZ(t + 1) + pos.getZ(t + 2)) / 3
+      ;(cy > -0.13 && cy < 0.14 && Math.abs(cz) < 0.25 ? keepB : keepA).push(t)
+    }
+    const pick = (tris: number[]) => {
+      const out = new THREE.BufferGeometry()
+      for (const [name, attr] of Object.entries(g.attributes)) {
+        const a = attr as THREE.BufferAttribute
+        const arr = new Float32Array(tris.length * 3 * a.itemSize)
+        tris.forEach((t, i) => {
+          for (let k = 0; k < 3; k++) for (let c = 0; c < a.itemSize; c++) arr[(i * 3 + k) * a.itemSize + c] = a.getComponent(t + k, c)
+        })
+        out.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize, a.normalized))
+      }
+      return out
+    }
+    const mk = (tris: number[]) => {
+      const mm = new THREE.Mesh(pick(tris), m.material)
+      mm.castShadow = true
+      mm.receiveShadow = true
+      return mm
+    }
+    if (keepA.length) frame.add(mk(keepA))
+    if (keepB.length) ham.add(mk(keepB))
+  })
+  return { frame, ham }
+}

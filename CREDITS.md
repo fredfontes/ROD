@@ -1,0 +1,42 @@
+# ROD: Race of Dystopia — Créditos e proveniência de assets
+
+## Texturas (CC0 1.0 — ambientCG, https://ambientcg.com)
+Baixadas via `https://ambientcg.com/get?file=<ID>_1K-JPG.zip`, reduzidas para 512 px (cor, normal GL, rugosidade).
+- Asphalt025C → `public/assets/textures/asphalt_*` — https://ambientcg.com/view?id=Asphalt025C
+- Metal049A → `metal_*` — https://ambientcg.com/view?id=Metal049A
+- Concrete034 → `concrete_*` — https://ambientcg.com/view?id=Concrete034
+- Ground054 → `ground_*` — https://ambientcg.com/view?id=Ground054
+- DiamondPlate008C → `plate_*` — https://ambientcg.com/view?id=DiamondPlate008C
+- Rust004 → `rust_*` — https://ambientcg.com/view?id=Rust004
+
+## Modelos 3D (CC0 1.0 — Poly Haven, https://polyhaven.com)
+glTF 1k via API `https://api.polyhaven.com/files/<id>`, convertidos para GLB e texturas a 512 px com gltf-transform.
+- street_lamp_01 — https://polyhaven.com/a/street_lamp_01
+- Barrel_01 — https://polyhaven.com/a/Barrel_01
+- utility_box_01 — https://polyhaven.com/a/utility_box_01
+- portable_generator — https://polyhaven.com/a/portable_generator
+- propane_tank — https://polyhaven.com/a/propane_tank
+
+## Modelos 3D gerados por IA para ROD (Manus, originais do projeto)
+Referências geradas com gpt-image-2.5 e convertidas com image-to-3D:
+rescue_ship.glb, crusher.glb (P2) e toxic_barrel.glb, drill_tower.glb, wrecked_hauler.glb (P1).
+
+## Áudio gerado por IA para ROD (Manus, original do projeto)
+music_race.mp3 (trilha em loop) e efeitos: engine_loop, crash, explosion, boost, repair, scrap, beep, go,
+crusher, toxic, ui, lap, win, lose, scrape, land.
+
+## Fontes tipográficas
+ManusCC0 (CC0 1.0), conforme `public/fonts/ManusCC0-LICENSE.txt`.
+
+## Bibliotecas
+three.js (MIT).
+
+## Referências de inspiração (nenhum asset/código copiado)
+- POD: Planet of Death (Ubisoft, 1997) — inspiração de gênero.
+- The Urge for Gas — https://github.com/fredfontes/tufg (autoria de Fred Fontes) — referência de ciclo arcade.
+
+## Notas de hospedagem
+Destino: GitHub Pages do repositório público existente https://github.com/fredfontes/ROD (branch main, só tinha README).
+Os assets ficam no próprio repositório (public/assets), com caminhos relativos, porque o Pages não acessa o CDN da Manus.
+## Imagens de compartilhamento
+- assets/share/og.png e assets/share/favicon.png — geradas por IA (Manus) para ROD.
