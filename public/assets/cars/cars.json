@@ -1,1 +1,6 @@
-{}
+{
+  "sucateiro": { "url": "assets/cars/sucateiro.glb", "rotationY": -1.5708 },
+  "rato": { "url": "assets/cars/rato.glb", "rotationY": -1.5708 },
+  "mamute": { "url": "assets/cars/mamute.glb", "rotationY": -1.5708 },
+  "agulha": { "url": "assets/cars/agulha.glb", "rotationY": -1.5708 }
+}

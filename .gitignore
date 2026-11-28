@@ -2,3 +2,13 @@ node_modules/
 dist/
 shots/
 /.manus-webdev/preview-identity.json
+/assets/share/favicon.png
+/assets/share/og.png
+/assets/models/cars-ref/agulha.png
+/assets/models/cars-ref/mamute.png
+/assets/models/cars-ref/rato.png
+/assets/models/cars-ref/sucateiro.png
+/assets/models/cars/agulha.glb
+/assets/models/cars/mamute.glb
+/assets/models/cars/rato.glb
+/assets/models/cars/sucateiro.glb

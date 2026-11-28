@@ -248,7 +248,7 @@ export class Race {
     this.world.update(t, frameDt)
     this.updateCamera(frameDt)
     this.fx.setViewport(aspectHeight, this.camera.fov)
-    this.updateAudio()
+    this.updateAudio(frameDt)
   }
 
   private updateCamera(dt: number): void {
@@ -318,20 +318,61 @@ export class Race {
     sun.position.set(root.position.x + 60, root.position.y + 110, root.position.z + 35)
   }
 
-  private updateAudio(): void {
+  private rpm = 0.15
+  /** Simple 5-speed gearbox: speed fraction → (gear, rpm 0..1). Pure, so rivals can reuse it. */
+  private static gearbox(v: number): { gear: number; rpm: number } {
+    const top = [0.2, 0.38, 0.57, 0.78, 1.2]
+    let lo = 0
+    for (let g = 0; g < top.length; g++) {
+      if (v < top[g] || g === top.length - 1) return { gear: g, rpm: 0.28 + 0.72 * Math.min(1.1, (v - lo) / (top[g] - lo)) }
+      lo = top[g] * 0.82 // next gear starts a bit below the shift point → audible drop
+    }
+    return { gear: 0, rpm: 0.3 }
+  }
+  private updateAudio(frameDt = 1 / 60): void {
     const a = this.audio
     if (!a) return
     const p = this.player
-    if (!p || p.destroyed) {
-      a.setEngine(this.opts.demo ? null : null)
+    if (!p || p.destroyed || this.opts.demo) {
+      a.setEngine(null)
       a.setScrape(0)
       return
     }
-    const load = Math.min(1.2, Math.abs(p.forwardSpeed) / p.stats.maxSpeed + (p.onGround ? 0 : 0.2) + (p.nitroOn ? 0.15 : 0))
-    a.setEngine(load, p.throttleVis)
-    a.setScrape(p.scrape)
-  }
+    const dt = Math.min(0.1, frameDt)
+    const v = Math.abs(p.forwardSpeed) / p.stats.maxSpeed
+    let target: number
+    if (!p.onGround) target = Math.min(1.1, this.rpm + 0.5 * p.throttleVis) // free-spinning wheels
+    else if (v < 0.04) target = 0.16 + 0.55 * p.throttleVis // idle / revving on the line
+    else {
+      const gb = Race.gearbox(v)
 
+      target = gb.rpm * (p.throttleVis > 0.05 ? 1 : 0.9)
+    }
+    if (p.nitroOn) target = Math.min(1.15, target + 0.08)
+    // rpm rises fast with throttle, falls slower; shifts (big drops) happen quickly
+    const k = target > this.rpm ? 7 : target < this.rpm - 0.2 ? 14 : 3.5
+    this.rpm += (target - this.rpm) * Math.min(1, dt * k)
+    const rough = p.health < 35 ? (35 - p.health) / 35 : 0
+    a.setEngine({ rpm: this.rpm, throttle: p.throttleVis, level: 1, rough, car: p.carId })
+    // tyres
+    const spd = Math.min(1, p.speed / p.stats.maxSpeed)
+    const skid = p.onGround && p.speed > 6 ? Math.min(1, Math.max(0, (p.slip - 3) / 5)) : 0
+    a.setTyres(skid, p.braking, spd)
+    a.setNitro(p.nitroOn, spd)
+    a.setScrape(p.scrape)
+    // loudest nearby rival → pass-by engine
+    let best: Car | undefined, bestL = 0
+    for (const c of this.sim.cars) {
+      if (c === p || c.destroyed || c.finished) continue
+      const d = Math.hypot(c.x - p.x, c.z - p.z)
+      const l = Math.max(0, 1 - d / 45)
+      if (l > bestL) { bestL = l; best = c }
+    }
+    if (best) {
+      const rv = Math.abs(best.forwardSpeed) / best.stats.maxSpeed
+      a.setRivalEngine({ rpm: rv < 0.04 ? 0.18 : Race.gearbox(rv).rpm, throttle: best.throttleVis, level: bestL * bestL, car: best.carId })
+    } else a.setRivalEngine(null)
+  }
   /** Current focus car for the HUD (player, or the demo camera target). */
   get focus(): Car {
     return this.player ?? this.sim.cars[this.demoTarget]
@@ -339,6 +380,7 @@ export class Race {
 
   dispose(): void {
     this.audio?.setEngine(null)
+    this.audio?.setRivalEngine(null)
     this.audio?.setScrape(0)
     this.world.dispose()
     this.scene.clear()

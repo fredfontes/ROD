@@ -55,6 +55,10 @@ export class Car {
   speed = 0
   forwardSpeed = 0
   throttleVis = 0
+  /** Lateral slip speed (m/s) after grip, for tyre audio/FX. */
+  slip = 0
+  /** 0..1 braking effort while rolling forward (foot brake or handbrake). */
+  braking = 0
   scrapCollected = 0
   private groundPrev = 0
 
@@ -153,7 +157,11 @@ export class Car {
       targetYaw = (input.steer + wobble) * st.steer * speedK * (input.handbrake ? 1.5 : 1) * (vF < -0.5 ? -1 : 1)
       const grip = st.grip * (input.handbrake ? 0.2 : 1) * (this.toxic > 0 ? 0.7 : 1)
       vR *= Math.exp(-grip * dt)
+      this.slip = Math.abs(vR)
+      this.braking = vF > 3 ? Math.max(input.brake, input.handbrake ? 0.8 : 0) : 0
     } else {
+      this.slip = 0
+      this.braking = 0
       vF -= vF * 0.02 * dt
       targetYaw = input.steer * 1.1
       // Arcade air control: velocity slowly follows the nose so jumps on bends stay catchable.

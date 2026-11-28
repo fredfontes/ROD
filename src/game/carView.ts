@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { CarDef } from './data'
 import type { Library } from './library'
+import { splitWheels } from './wheelSplit'
 
 /**
  * Car visuals. `root` follows position/yaw, `body` takes pitch/roll, `wheels` spin and
@@ -38,7 +39,8 @@ export function buildCar(def: CarDef, color: number, lib: Library, override?: TH
       }
     })
     body.add(model)
-    return { root, body, wheels: [], steer: [], exhausts: [new THREE.Vector3(0.4, 0.5, -st.length / 2), new THREE.Vector3(-0.4, 0.5, -st.length / 2)], wheelRadius: st.wheel, paint: [], brake, custom: true }
+    const rig = rigWheels(root, body, model)
+    return { root, body, wheels: rig?.wheels ?? [], steer: rig?.steer ?? [], exhausts: [new THREE.Vector3(0.4, 0.5, -st.length / 2), new THREE.Vector3(-0.4, 0.5, -st.length / 2)], wheelRadius: rig?.radius ?? st.wheel, paint: [], brake, custom: true }
   }
 
   const L = st.length
@@ -184,4 +186,68 @@ export function normalizeModel(model: THREE.Object3D, length: number, rotationY?
   model.position.x -= c.x
   model.position.z -= c.z
   model.position.y -= box.min.y
+}
+
+/**
+ * Pull the four wheels out of a single-mesh GLB (see wheelSplit) and rebuild them as
+ * spin groups under steer pivots placed at each wheel centre. Returns null if not found.
+ */
+function rigWheels(root: THREE.Group, body: THREE.Group, model: THREE.Object3D): { wheels: THREE.Object3D[]; steer: THREE.Object3D[]; radius: number } | null {
+  const meshes: THREE.Mesh[] = []
+  model.traverse(o => {
+    if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh)
+  })
+  if (meshes.length !== 1) return null
+  const mesh = meshes[0]
+  root.updateMatrixWorld(true)
+  const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(mesh.matrixWorld)
+  const src = mesh.geometry as THREE.BufferGeometry
+  // de-interleave (GLTFLoader keeps interleaved vertex buffers) so attribute arrays are flat
+  const geo = new THREE.BufferGeometry()
+  for (const [name, attr] of Object.entries(src.attributes)) {
+    const a = attr as THREE.BufferAttribute | THREE.InterleavedBufferAttribute
+    geo.setAttribute(name, a instanceof THREE.InterleavedBufferAttribute ? a.clone() : a.clone())
+  }
+  if (src.index) geo.setIndex(src.index.clone())
+  geo.applyMatrix4(toRoot) // root space: x lateral, y up, z forward
+  const posA = geo.getAttribute('position')
+  const idx = geo.getIndex()
+  const split = splitWheels(posA.array as ArrayLike<number>, idx ? (idx.array as ArrayLike<number>) : null, posA.count)
+  if (!split) {
+    geo.dispose()
+    return null
+  }
+  const vi = (t: number, k: number): number => (idx ? idx.getX(t * 3 + k) : t * 3 + k)
+  const subset = (tris: number[]): THREE.BufferGeometry => {
+    const g = new THREE.BufferGeometry()
+    for (const name of Object.keys(geo.attributes)) g.setAttribute(name, geo.getAttribute(name))
+    const ix: number[] = []
+    for (const t of tris) ix.push(vi(t, 0), vi(t, 1), vi(t, 2))
+    g.setIndex(ix)
+    return g
+  }
+  // body stays in root space: replace the mesh with a root-space copy without the wheels
+  const bodyMesh = new THREE.Mesh(subset(split.bodyTris), mesh.material)
+  bodyMesh.castShadow = bodyMesh.receiveShadow = true
+  model.parent?.remove(model)
+  body.add(bodyMesh)
+  const wheels: THREE.Object3D[] = []
+  const steer: THREE.Object3D[] = []
+  let r = 0
+  for (const w of split.wheels) {
+    const g = subset(w.tris).toNonIndexed()
+    g.translate(-w.center[0], -w.center[1], -w.center[2])
+    const m = new THREE.Mesh(g, mesh.material)
+    m.castShadow = true
+    const pivot = new THREE.Group()
+    pivot.position.set(w.center[0], w.center[1], w.center[2])
+    const spin = new THREE.Group()
+    spin.add(m)
+    pivot.add(spin)
+    body.add(pivot)
+    wheels.push(spin)
+    if (w.front) steer.push(pivot)
+    r += w.radius / 4
+  }
+  return { wheels, steer, radius: r }
 }

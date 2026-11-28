@@ -1,6 +1,10 @@
 {
   "version": 2,
   "groups": {
+    "models": {
+      "name": "Models",
+      "order": 20
+    },
     "share": {
       "name": "Share",
       "order": 10
@@ -8,6 +12,62 @@
   },
   "bundles": {},
   "assets": {
+    "assets/models/cars-ref/agulha.png": {
+      "path": "/manus-storage/game/sha256/2527015aff48b9816297ebf5bd2971166899e2b52afe339066706c807c0347e0.png",
+      "sha256": "sha256:2527015aff48b9816297ebf5bd2971166899e2b52afe339066706c807c0347e0",
+      "size": 4267171,
+      "assetType": "image",
+      "groupId": "models"
+    },
+    "assets/models/cars-ref/mamute.png": {
+      "path": "/manus-storage/game/sha256/4c53fa5dc8ba494d8ff143a242ed6ff06dd8ee56b520d5667e59ba863af0acc3.png",
+      "sha256": "sha256:4c53fa5dc8ba494d8ff143a242ed6ff06dd8ee56b520d5667e59ba863af0acc3",
+      "size": 5832193,
+      "assetType": "image",
+      "groupId": "models"
+    },
+    "assets/models/cars-ref/rato.png": {
+      "path": "/manus-storage/game/sha256/a8c93dfefbb778d8ed8da78f619ca580ca5c28075f70beca8bd38626f55197a1.png",
+      "sha256": "sha256:a8c93dfefbb778d8ed8da78f619ca580ca5c28075f70beca8bd38626f55197a1",
+      "size": 5248833,
+      "assetType": "image",
+      "groupId": "models"
+    },
+    "assets/models/cars-ref/sucateiro.png": {
+      "path": "/manus-storage/game/sha256/d8f10eed75c8a3d971c888460f859dc4ca96b7c4d2adf9dfd0641940ab824e4b.png",
+      "sha256": "sha256:d8f10eed75c8a3d971c888460f859dc4ca96b7c4d2adf9dfd0641940ab824e4b",
+      "size": 4782368,
+      "assetType": "image",
+      "groupId": "models"
+    },
+    "assets/models/cars/agulha.glb": {
+      "path": "/manus-storage/game/sha256/ec17206e199804f5854f8c364fc39e1f13e2c7374331f14c8d9c95b4fff849aa.glb",
+      "sha256": "sha256:ec17206e199804f5854f8c364fc39e1f13e2c7374331f14c8d9c95b4fff849aa",
+      "size": 3873912,
+      "assetType": "model",
+      "groupId": "models"
+    },
+    "assets/models/cars/mamute.glb": {
+      "path": "/manus-storage/game/sha256/eabe678822ed36a5bac3b0131c98e4d3f9f1d8f5b3c62c33ba27a268a378f51a.glb",
+      "sha256": "sha256:eabe678822ed36a5bac3b0131c98e4d3f9f1d8f5b3c62c33ba27a268a378f51a",
+      "size": 4794576,
+      "assetType": "model",
+      "groupId": "models"
+    },
+    "assets/models/cars/rato.glb": {
+      "path": "/manus-storage/game/sha256/f524e63b1119f2f80f8e6d66f175d7365489887402b42b590227eaa73c5eb5dc.glb",
+      "sha256": "sha256:f524e63b1119f2f80f8e6d66f175d7365489887402b42b590227eaa73c5eb5dc",
+      "size": 4458936,
+      "assetType": "model",
+      "groupId": "models"
+    },
+    "assets/models/cars/sucateiro.glb": {
+      "path": "/manus-storage/game/sha256/6b679544cbd4d3ec1aad55125df0a0f82acce4fde5c50e63e5dedda282257711.glb",
+      "sha256": "sha256:6b679544cbd4d3ec1aad55125df0a0f82acce4fde5c50e63e5dedda282257711",
+      "size": 5606004,
+      "assetType": "model",
+      "groupId": "models"
+    },
     "assets/share/favicon.png": {
       "path": "/manus-storage/game/sha256/6784711a94b45d1c01367c7974ad8b7b4a320a2709c8596a473cb1e4d3434840.png",
       "sha256": "sha256:6784711a94b45d1c01367c7974ad8b7b4a320a2709c8596a473cb1e4d3434840",
