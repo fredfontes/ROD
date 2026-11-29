@@ -727,6 +727,21 @@ export class World {
     const mat = this.lib.material('concrete', { color: 0x77726a, side: THREE.DoubleSide, repeat: [1, 1] })
     const lightMat = new THREE.MeshStandardMaterial({ color: 0xffe7b0, emissive: 0xffd890, emissiveIntensity: 1.3 })
     this.glowMats.push(lightMat)
+    /**
+     * A shortcut that rejoins the main line inside a tunnel would otherwise end against the shell
+     * and spit cars into concrete. Open a breach on the side the branch arrives from, so the
+     * detour merges through a hole in the wall instead of through solid geometry.
+     */
+    const breaches: { s: number; side: number }[] = []
+    this.def.branches.forEach((b, bi) => {
+      const s = b.to * main.length
+      const inside = this.def.tunnels.some(([a, c]) => s > a * main.length + 7 && s < c * main.length - 7)
+      const branch = this.track.paths[bi + 1]
+      if (!inside || !branch) return
+      const bf = branch.frameAt(Math.max(0, branch.length - 12))
+      const mf = main.frameAt(s)
+      breaches.push({ s, side: (bf.x - mf.x) * mf.rx + (bf.z - mf.z) * mf.rz >= 0 ? 1 : -1 })
+    })
     for (const [a, b] of this.def.tunnels) {
       const segs = samples(main, a * main.length, b * main.length, 2)
       const R = main.hw + 1.6
@@ -744,7 +759,8 @@ export class World {
           if (i > 0 && k > 0) {
             const c = i * (K + 1) + k
             const p0 = c - (K + 1)
-            idx.push(p0 - 1, p0, c - 1, p0, c, c - 1)
+            const open = breaches.some(br => Math.abs(sg.s - br.s) < 8 && (br.side > 0 ? k <= 3 : k >= K - 3))
+            if (!open) idx.push(p0 - 1, p0, c - 1, p0, c, c - 1)
           }
         }
       })
@@ -790,6 +806,24 @@ export class World {
         // right × up = -tangent, so local +z must be -tangent for a proper (non-reflected) basis.
         frame.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(sg.rx, 0, sg.rz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-sg.tx, 0, -sg.tz)))
         this.group.add(frame)
+      }
+    }
+    // Rusted collar around each breach so the hole reads as a built portal, not a missing wall.
+    if (breaches.length) {
+      const pm = this.lib.material('rust', { color: 0x8a6a50, metalness: 0.4 })
+      for (const br of breaches) {
+        const R = main.hw + 1.6
+        for (const ds of [-8, 8]) {
+          const g = main.frameAt(br.s + ds)
+          const post = mesh(new THREE.BoxGeometry(0.7, 5.8, 0.7), pm, true)
+          post.position.set(g.x + g.rx * br.side * R, g.y + 2.9, g.z + g.rz * br.side * R)
+          this.group.add(post)
+        }
+        const f = main.frameAt(br.s)
+        const lintel = mesh(new THREE.BoxGeometry(16.8, 0.8, 1), pm, true)
+        lintel.position.set(f.x + f.rx * br.side * R, f.y + 5.8, f.z + f.rz * br.side * R)
+        lintel.rotation.y = Math.atan2(-f.tz, f.tx)
+        this.group.add(lintel)
       }
     }
   }

@@ -73,6 +73,11 @@ export class App {
   private coarse = matchMedia('(pointer: coarse)').matches
   private backAction: (() => void) | null = null
   private pauseReturn: Screen = 'race'
+  /** Shown when a standalone PWA refuses `window.close()`: the player still needs a way out. */
+  private quitHint = false
+  /** Installed app (standalone) can offer a real "exit" entry, which a browser tab cannot. */
+  private readonly standalone =
+    matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true
 
   constructor(canvas: HTMLCanvasElement, readonly lib: Library, readonly audio: Audio) {
     this.renderer = new Renderer(canvas, this.save.data.quality)
@@ -363,8 +368,9 @@ export class App {
             <button class="btn ghost" data-act="story">História</button>
             ${CREDITS_VISIBLE ? '<button class="btn ghost" data-act="credits">Créditos</button>' : ''}
             ${installPrompt ? '<button class="btn ghost" data-act="install">Instalar app</button>' : ''}
+            ${this.standalone ? '<button class="btn ghost" data-act="quit-app">Sair do jogo</button>' : ''}
           </nav>
-          <div class="hint">${this.coarse ? 'Toque para escolher' : 'Setas / WASD para navegar &middot; Enter para confirmar &middot; Controle compatível'}</div>
+          <div class="hint">${this.quitHint ? 'Use o seletor de apps do sistema para encerrar o jogo.' : this.coarse ? 'Toque para escolher' : 'Setas / WASD para navegar &middot; Enter para confirmar &middot; Controle compatível'}</div>
           ${d.championsWon ? `<div class="badge">Campeonatos vencidos: ${d.championsWon}</div>` : ''}
         </div>`
         break
@@ -573,6 +579,16 @@ export class App {
         installPrompt?.prompt().catch(() => undefined)
         installPrompt = null
         this.show('title')
+        break
+      case 'quit-app':
+        // Installed PWAs honour close() in most shells; when they do not, point at the system switcher
+        // instead of leaving the player stuck on a dead menu.
+        this.audio.setEngine(null)
+        window.close()
+        setTimeout(() => {
+          this.quitHint = true
+          this.show('title')
+        }, 450)
         break
       case 'story':
       case 'title':
