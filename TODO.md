@@ -110,3 +110,8 @@
 - [x] **Ampliar igualmente os botões de esquerda/direita.** As duas setas eram pequenas em relação ao conjunto de aceleração/freio/nitro.
   - Evidência: `.touch-l .tbtn` agora usa altura fixa de 114 px (a altura do botão alto de acelerador no modo manual) e largura adaptativa limitada; no retrato, cada seta mede até 88×114 px, lado a lado, com ícones de 44 px. Em telas mobile largas, cada botão usa `clamp(78px, 10vw, 92px)` × 114 px. O mesmo seletor vale quando `.touch.auto` esconde o botão Acel.; portanto, as setas mantêm o tamanho máximo no modo de aceleração automática.
   - QA: captura `shots/v14/portrait-race.png` mostra as setas ampliadas no modo auto (sem botão Acel.), na mesma altura vertical do conjunto equivalente de comandos; `pnpm smoke` passou sem erros.
+
+## v0.15 — faróis do Rato de Mina um pouco mais altos
+
+- [x] **Subir ligeiramente o par de faróis do Rato de Mina.** Mantida a posição no topo da gaiola do veículo; aumentada apenas a elevação dos suportes.
+  - Evidência: `fitLamps()` passou de `roof + lampH * 1.5` para `roof + lampH * 2.0`, acrescentando meia altura de lâmpada (cerca de 0,045× a altura do veículo) e alongando automaticamente os postes correspondentes. `pnpm typecheck`, os 123 testes, build e smoke passaram.

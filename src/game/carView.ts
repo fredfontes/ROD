@@ -239,7 +239,7 @@ function fitLamps(
     // hovering over an antenna that the bounding box also counts.
     const roofs = [-x, x].map(sx => topPoint(sx, z) ?? box.max.y)
     const roof = Math.max(...roofs)
-    const yy = roof + lampH * 1.5
+    const yy = roof + lampH * 2.0
     const postMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.75, metalness: 0.55 })
     for (const sx of [-1, 1]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(lampH * 0.11, lampH * 0.13, Math.max(0.04, yy - roof), 8), postMat)
