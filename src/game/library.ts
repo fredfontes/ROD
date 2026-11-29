@@ -23,6 +23,7 @@ export const MODELS = {
   oreCart: 'assets/models/ore_cart.glb',
   manifold: 'assets/models/pipe_manifold.glb',
   ladle: 'assets/models/slag_ladle.glb',
+  ladleVessel: 'assets/models/ladle_vessel.glb',
   pod: 'assets/models/cargo_pod.glb',
 } as const
 export type ModelName = keyof typeof MODELS

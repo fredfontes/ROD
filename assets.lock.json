@@ -199,6 +199,13 @@
       "assetType": "model",
       "groupId": "models"
     },
+    "assets/models/ladle_vessel.glb": {
+      "path": "/manus-storage/game/sha256/a4bbc49494c35440ffad1a8e6332d51b93dd57a723d60ece994706faeb76014e.glb",
+      "sha256": "sha256:a4bbc49494c35440ffad1a8e6332d51b93dd57a723d60ece994706faeb76014e",
+      "size": 3876376,
+      "assetType": "model",
+      "groupId": "models"
+    },
     "assets/models/ore_cart.glb": {
       "path": "/manus-storage/game/sha256/d41d3036681c6750fa500dc13340f0831ce83160fb6e8b9a85baf6ca3dfab2c8.glb",
       "sha256": "sha256:d41d3036681c6750fa500dc13340f0831ce83160fb6e8b9a85baf6ca3dfab2c8",

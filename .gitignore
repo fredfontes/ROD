@@ -44,3 +44,5 @@ shots/
 /assets/models/pipe_manifold.glb
 /assets/models/slag_ladle.glb
 /assets/models/wreck_crane.glb
+# Assets restored from assets.lock.json
+/assets/models/ladle_vessel.glb

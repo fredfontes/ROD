@@ -732,19 +732,54 @@ export class World {
      * and spit cars into concrete. Open a breach on the side the branch arrives from, so the
      * detour merges through a hole in the wall instead of through solid geometry.
      */
-    const breaches: { s: number; side: number }[] = []
+    const R = main.hw + 1.6
+    /**
+     * The breach must sit where the shortcut actually crosses the shell radius, not where it merges:
+     * between those points the branch still runs outside the wall, so a hole cut at the merge ends up
+     * behind the road. Walk back from the merge to the first sample outside the shell and use that
+     * crossing; the portal is then aligned to the shortcut heading there.
+     */
+    const breaches: { s: number; side: number; half: number; portal: { x: number; y: number; z: number; rx: number; rz: number; tx: number; tz: number; hw: number } }[] = []
     this.def.branches.forEach((b, bi) => {
-      const s = b.to * main.length
-      const inside = this.def.tunnels.some(([a, c]) => s > a * main.length + 7 && s < c * main.length - 7)
       const branch = this.track.paths[bi + 1]
-      if (!inside || !branch) return
-      const bf = branch.frameAt(Math.max(0, branch.length - 12))
-      const mf = main.frameAt(s)
-      breaches.push({ s, side: (bf.x - mf.x) * mf.rx + (bf.z - mf.z) * mf.rz >= 0 ? 1 : -1 })
+      if (!branch) return
+      const mergeS = b.to * main.length
+      // Restrict the main-line search to the junction neighbourhood: the layout folds back on itself
+      // and a global nearest lookup happily matches a distant stretch of the same loop.
+      const lo = Math.max(0, mergeS - 150)
+      const hi = Math.min(main.length, mergeS + 6)
+      const nearestIn = (x: number, z: number): { d: number; s: number } => {
+        let best = { d: Infinity, s: lo }
+        for (let s = lo; s <= hi; s += 2) {
+          const f = main.frameAt(s)
+          const d = Math.hypot(x - f.x, z - f.z)
+          if (d < best.d) best = { d, s }
+        }
+        return best
+      }
+      let cross = -1
+      for (let s = branch.length - 1; s > Math.max(2, branch.length - 160); s -= 2) {
+        const f = branch.frameAt(s)
+        if (nearestIn(f.x, f.z).d > R + 0.6) {
+          cross = s + 1
+          break
+        }
+      }
+      if (cross < 0 || cross > branch.length - 1) return
+      const cf = branch.frameAt(cross)
+      const near = nearestIn(cf.x, cf.z)
+      const inside = this.def.tunnels.some(([a, c]) => near.s > a * main.length + 6 && near.s < c * main.length - 6)
+      if (!inside) return
+      const mf = main.frameAt(near.s)
+      breaches.push({
+        s: near.s,
+        side: (cf.x - mf.x) * mf.rx + (cf.z - mf.z) * mf.rz >= 0 ? 1 : -1,
+        half: branch.hw + 5,
+        portal: { x: cf.x, y: cf.y, z: cf.z, rx: cf.rx, rz: cf.rz, tx: cf.tx, tz: cf.tz, hw: branch.hw },
+      })
     })
     for (const [a, b] of this.def.tunnels) {
       const segs = samples(main, a * main.length, b * main.length, 2)
-      const R = main.hw + 1.6
       const H = 8
       const K = 12
       const pos: number[] = []
@@ -759,7 +794,7 @@ export class World {
           if (i > 0 && k > 0) {
             const c = i * (K + 1) + k
             const p0 = c - (K + 1)
-            const open = breaches.some(br => Math.abs(sg.s - br.s) < 8 && (br.side > 0 ? k <= 3 : k >= K - 3))
+            const open = breaches.some(br => Math.abs(sg.s - br.s) < br.half && (br.side > 0 ? k <= 4 : k >= K - 4))
             if (!open) idx.push(p0 - 1, p0, c - 1, p0, c, c - 1)
           }
         }
@@ -808,26 +843,38 @@ export class World {
         this.group.add(frame)
       }
     }
-    // Rusted collar around each breach so the hole reads as a built portal, not a missing wall.
+    // Portal at each breach, built like the tunnel mouths but aligned to the shortcut heading.
     if (breaches.length) {
-      const pm = this.lib.material('rust', { color: 0x8a6a50, metalness: 0.4 })
+      const pm = new THREE.MeshStandardMaterial({ color: 0xa8815e, metalness: 0.25, roughness: 0.7, emissive: 0x1c1108, emissiveIntensity: 1 })
+      const signMat = new THREE.MeshStandardMaterial({ map: stripes(), roughness: 0.8 })
       for (const br of breaches) {
-        const R = main.hw + 1.6
-        for (const ds of [-8, 8]) {
-          const g = main.frameAt(br.s + ds)
-          const post = mesh(new THREE.BoxGeometry(0.7, 5.8, 0.7), pm, true)
-          post.position.set(g.x + g.rx * br.side * R, g.y + 2.9, g.z + g.rz * br.side * R)
-          this.group.add(post)
+        const p = br.portal
+        const halfW = p.hw + 1.4
+        const beamH = 7.1
+        const frame = new THREE.Group()
+        const top = mesh(new THREE.BoxGeometry(halfW * 2 + 2.4, 1.5, 1.3), pm, true)
+        top.position.y = beamH
+        frame.add(top)
+        const sign = mesh(new THREE.PlaneGeometry(halfW * 1.7, 0.95), signMat)
+        sign.position.set(0, beamH - 1.15, 0.68)
+        frame.add(sign)
+        const sign2 = sign.clone()
+        sign2.position.z = -0.68
+        sign2.rotation.y = Math.PI
+        frame.add(sign2)
+        for (const sx of [-1, 1]) {
+          const leg = mesh(new THREE.BoxGeometry(1.25, beamH + 1, 1.25), pm, true)
+          leg.position.set(sx * halfW, (beamH + 1) / 2 - 0.5, 0)
+          frame.add(leg)
         }
-        const f = main.frameAt(br.s)
-        const lintel = mesh(new THREE.BoxGeometry(16.8, 0.8, 1), pm, true)
-        lintel.position.set(f.x + f.rx * br.side * R, f.y + 5.8, f.z + f.rz * br.side * R)
-        lintel.rotation.y = Math.atan2(-f.tz, f.tx)
-        this.group.add(lintel)
+        frame.position.set(p.x, p.y, p.z)
+        frame.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+          new THREE.Vector3(p.rx, 0, p.rz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-p.tx, 0, -p.tz),
+        ))
+        this.group.add(frame)
       }
     }
   }
-
   private buildRamps(): void {
     const mat = this.lib.material('plate', { color: 0xb0a898, metalness: 0.6, roughness: 0.55 })
     const side = this.lib.material('rust', { color: 0x7a5a44 })
@@ -1359,8 +1406,10 @@ export class World {
       this.scatter(n(12), 16, [50, 145], () => hall(22 + this.rng() * 18, 18 + this.rng() * 24, 30 + this.rng() * 20, steel), false)
       this.scatter(n(8), 8, [35, 115], () => chimney(2.2 + this.rng() * 1.8, 48 + this.rng() * 38, conc), false)
     } else if (theme === 'foundry') {
-      this.scatter(n(8), 2.8, [5, 24], ship('ladle', 2.6, null), false)
-      this.scatter(n(4), 2.2, [6, 28], ship('manifold', 2.6, null))
+      this.scatter(n(14), 2.8, [5, 24], ship('ladle', 2.6, null), false)
+      this.scatter(n(7), 2.2, [6, 28], ship('manifold', 2.6, null), false)
+      this.scatter(n(6), 4, [8, 34], ship('oreCart', 2.2, null), false)
+      this.scatter(n(10), 3.4, [6, 26], ship('ladleVessel', 4.4, null), false)
       this.scatter(n(12), 6, [14, 90], () => chimney(3 + this.rng() * 2, 30 + this.rng() * 25), false)
       this.scatter(n(12), 12, [20, 110], () => hall(18 + this.rng() * 8, 12 + this.rng() * 6, 28, rust))
       this.scatter(n(8), 6, [12, 45], () => silo(4, 8, rust), false)
