@@ -239,18 +239,20 @@ function fitLamps(
     // hovering over an antenna that the bounding box also counts.
     const roofs = [-x, x].map(sx => topPoint(sx, z) ?? box.max.y)
     const roof = Math.max(...roofs)
-    const yy = roof + lampH * 2.0
+    // The prior adjustment added 0.5 lampH; double that increment now and shift backward by the same amount.
+    const yy = roof + lampH * 3.0
+    const lampZ = z - lampH + 0.02
     const postMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.75, metalness: 0.55 })
     for (const sx of [-1, 1]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(lampH * 0.11, lampH * 0.13, Math.max(0.04, yy - roof), 8), postMat)
-      post.position.set(sx * x, roof + (yy - roof) / 2, z + 0.02)
+      post.position.set(sx * x, roof + (yy - roof) / 2, lampZ)
       post.castShadow = false
       body.add(post)
       const lamp = new THREE.Mesh(roundLamp(lampH * 0.6), frontMat)
-      lamp.position.set(sx * x, yy, z + 0.02)
+      lamp.position.set(sx * x, yy, lampZ)
       lamp.castShadow = false
       body.add(lamp)
-      if (sx === 1) { beamY = yy; beamZ = z + 0.02 }
+      if (sx === 1) { beamY = yy; beamZ = lampZ }
     }
   } else if (id === 'agulha') {
     // A single low lamp on the very tip of the nose, like a rocket's landing light.

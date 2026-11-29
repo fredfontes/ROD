@@ -69,6 +69,8 @@ export class App {
   private lastEarned = 0
   private moveLatch = { x: 0, y: 0 }
   private garageCar: CarId
+  private sceneCurtain: HTMLDivElement
+  private transitionToken = 0
   /** Which screen opened the garage: the championship locks the car, free play does not. */
   private garageFrom: 'champ' | 'free' | 'title' = 'free'
   private stuckT = 0
@@ -86,7 +88,10 @@ export class App {
     this.ui = document.getElementById('ui')!
     this.panel = document.createElement('div')
     this.panel.className = 'screen'
-    this.ui.append(this.hud.el, this.panel)
+    this.sceneCurtain = document.createElement('div')
+    this.sceneCurtain.className = 'scene-curtain'
+    this.sceneCurtain.setAttribute('aria-hidden', 'true')
+    this.ui.append(this.hud.el, this.panel, this.sceneCurtain)
     this.touch = new TouchControls(this.input, () => this.save.data.autoThrottle)
     this.ui.append(this.touch.el)
     this.showroom = new Showroom(lib)
@@ -191,13 +196,34 @@ export class App {
 
   private startDemo(): void {
     const ch = this.save.data.championship
-    const def = ch?.active && !ch.finished ? TRACKS[ch.round] : TRACKS[Math.floor(Math.random() * TRACKS.length)]
+    const freePreview = this.mode.kind === 'free' ? this.mode : null
+    const def = freePreview ? trackById(freePreview.track) : ch?.active && !ch.finished ? TRACKS[ch.round] : TRACKS[Math.floor(Math.random() * TRACKS.length)]
+    const previewCar = freePreview ? this.save.data.car : null
     this.demo = true
-    this.setRace(new Race(this.lib, def, this.setups(null, 1, true), { laps: 99, demo: true, quality: this.save.data.quality, reducedMotion: this.save.data.reducedMotion }, null))
+    this.setRace(new Race(this.lib, def, this.setups(previewCar, 1, true), { laps: 99, demo: true, quality: this.save.data.quality, reducedMotion: this.save.data.reducedMotion }, null))
     this.race!.sim.time = 2 + Math.random() * 20
   }
 
+  /** Fade through black while replacing the live preview race's track/car scene. */
+  private transitionDemo(): void {
+    const token = ++this.transitionToken
+    this.sceneCurtain.classList.add('active')
+    window.setTimeout(() => {
+      if (token !== this.transitionToken) return
+      if (this.screen !== 'free') {
+        this.sceneCurtain.classList.remove('active')
+        return
+      }
+      this.startDemo()
+      window.setTimeout(() => {
+        if (token === this.transitionToken) this.sceneCurtain.classList.remove('active')
+      }, 55)
+    }, 210)
+  }
+
   private startRace(def: TrackDef): void {
+    this.transitionToken++
+    this.sceneCurtain.classList.remove('active')
     const d = this.save.data
     const round = d.championship?.round ?? 0
     const free = this.mode.kind === 'free'
@@ -227,7 +253,10 @@ export class App {
       const mx = Math.abs(inp.move.x) > 0.5 ? Math.sign(inp.move.x) : 0
       const my = Math.abs(inp.move.y) > 0.5 ? Math.sign(inp.move.y) : 0
       if (my && my !== this.moveLatch.y) this.nav(my > 0 ? -1 : 1, false)
-      if (mx && mx !== this.moveLatch.x) this.nav(mx, true)
+      if (mx && mx !== this.moveLatch.x) {
+        if (this.screen === 'garage' && !this.panel.querySelector('.garage-locked')) this.act(mx < 0 ? 'gprev' : 'gnext')
+        else this.nav(mx, true)
+      }
       this.moveLatch = { x: mx, y: my }
       if (inp.consume('confirm')) {
         const f = document.activeElement as HTMLElement | null
@@ -347,6 +376,10 @@ export class App {
 
   // ─── screens ────────────────────────────────────────────────────────────
   private show(s: Screen): void {
+    if (this.screen === 'free' && s !== 'free') {
+      this.transitionToken++
+      this.sceneCurtain.classList.remove('active')
+    }
     this.screen = s
     this.backAction = null
     this.hud.show(s === 'race' || s === 'pause')
@@ -372,7 +405,6 @@ export class App {
           <nav class="menu">
             <button class="btn primary" data-act="champ">${ch?.active && !ch.finished ? 'Continuar campeonato' : 'Campeonato'}</button>
             <button class="btn" data-act="free">Corrida livre</button>
-            <button class="btn" data-act="garage">Garagem</button>
             <button class="btn" data-act="settings">Configurações</button>
             <button class="btn ghost" data-act="story">História</button>
             ${CREDITS_VISIBLE ? '<button class="btn ghost" data-act="credits">Créditos</button>' : ''}
@@ -442,8 +474,8 @@ export class App {
         html = `<div class="card side">
           <h2>Garagem</h2>
           ${locked
-            ? `<p class="muted">Garagem do campeonato: só o carro inscrito pode ser melhorado. Para trocar de carro, abra a garagem pela corrida livre.</p>`
-            : `<div class="tabs">${CARS.map(c => `<button class="tab ${c.id === id ? 'on' : ''}" data-act="gpick" data-arg="${c.id}">${c.name}</button>`).join('')}</div>`}
+            ? `<p class="muted garage-locked">Garagem do campeonato: só o carro inscrito pode ser melhorado. Para trocar de carro, abra a garagem pela corrida livre.</p>`
+            : `<div class="garage-carousel" aria-label="Selecionar carro"><button class="carousel-arrow" type="button" data-act="gprev" aria-label="Carro anterior">&#9664;</button><strong aria-live="polite">${carById(id).name}</strong><button class="carousel-arrow" type="button" data-act="gnext" aria-label="Próximo carro">&#9654;</button></div>`}
           <div class="scrap-total">Sucata disponível: <b>${d.scrap}</b></div>
           ${bars(statBars(id, ups))}
           <div class="ups">${UPGRADES.map(u => {
@@ -467,7 +499,7 @@ export class App {
           <div class="sub">${def.subtitle}</div>
           <p>${def.story}</p>
           <p class="muted">Recorde: <b>${formatTime(d.bestRace[def.id] ?? NaN)}</b> &middot; Melhor volta: <b>${formatTime(d.bestLap[def.id] ?? NaN)}</b> &middot; Carro: <b>${carById(d.car).name}</b></p>
-          <div class="row"><button class="btn primary" data-act="race-free">Largar</button><button class="btn" data-act="garage">Garagem</button><button class="btn ghost" data-act="title">Voltar</button></div>
+          <div class="row"><button class="btn primary" data-act="race-free">Largar</button><button class="btn" data-act="garage">Trocar carro</button><button class="btn ghost" data-act="title">Voltar</button></div>
         </div>`
         if (this.mode.kind !== 'free') this.mode = { kind: 'free', track: sel }
         this.backAction = () => this.show('title')
@@ -614,14 +646,19 @@ export class App {
         this.show('garage')
         break
       case 'garage-back':
-        this.show(this.garageFrom === 'champ' ? 'champ' : this.garageFrom === 'free' ? 'free' : 'title')
+        if (this.garageFrom === 'free') {
+          this.show('free')
+          this.transitionDemo()
+        } else this.show(this.garageFrom === 'champ' ? 'champ' : 'title')
         break
       case 'free':
         this.mode = { kind: 'free', track: this.mode.kind === 'free' ? this.mode.track : TRACKS[0].id }
+        this.startDemo()
         this.show('free')
         break
       case 'ftrack':
         this.mode = { kind: 'free', track: arg! }
+        this.transitionDemo()
         this.show('free')
         break
       case 'pick':
@@ -639,6 +676,14 @@ export class App {
         this.garageCar = arg as CarId
         this.show('garage')
         break
+      case 'gprev':
+      case 'gnext': {
+        const index = CARS.findIndex(c => c.id === this.garageCar)
+        const delta = a === 'gprev' ? -1 : 1
+        this.garageCar = CARS[(index + delta + CARS.length) % CARS.length].id
+        this.show('garage')
+        break
+      }
       case 'gselect':
         this.save.update({ car: arg as CarId })
         this.show('garage')

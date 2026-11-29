@@ -115,3 +115,14 @@
 
 - [x] **Subir ligeiramente o par de faróis do Rato de Mina.** Mantida a posição no topo da gaiola do veículo; aumentada apenas a elevação dos suportes.
   - Evidência: `fitLamps()` passou de `roof + lampH * 1.5` para `roof + lampH * 2.0`, acrescentando meia altura de lâmpada (cerca de 0,045× a altura do veículo) e alongando automaticamente os postes correspondentes. `pnpm typecheck`, os 123 testes, build e smoke passaram.
+
+## v0.16 — faróis do Rato, preview da Corrida Livre e carrossel da garagem
+- [x] **Ajustar os faróis do Rato de Mina conforme a última orientação.** Subir os faróis para o dobro da elevação adicionada no ajuste anterior e recuar o conjunto em distância igual à elevação adicionada.
+  - Implementação: em `fitLamps()` a altura usa `roof + lampH * 3.0` (o dobro do incremento anterior de `0.5 × lampH`) e lâmpadas/suportes recuam `lampH` no eixo local `-z`.
+- [x] **Corrida Livre com carro ativo correndo ao fundo e transição de pista.** O carro ativo deve aparecer correndo no fundo da tela de Corrida Livre. Ao selecionar outra pista, a corrida de fundo deve transicionar para a pista escolhida usando o carro atualmente selecionado.
+  - Implementação: o preview reutiliza a cena de corrida de demonstração, força `save.data.car` como carro da vaga do jogador e `mode.track` como pista; a cortina escura troca a cena durante a transição e descarta timers ultrapassados ao sair ou largar.
+- [x] **Renomear acesso à garagem na Corrida Livre.** Dentro da Corrida Livre, o botão anteriormente chamado “Garagem” passa a ter a label “Trocar carro”.
+- [x] **Substituir as abas de carros na garagem por carrossel acessível.** Remover os nomes em lista/abas; mostrar seta esquerda, nome do carro atual centralizado e seta direita. As setas devem trocar o carro pelo teclado, por toque e por clique/mouse em dispositivos móveis.
+  - Implementação: botões focáveis com alvos touch de pelo menos 52 px, rótulo com `aria-live`, rotação circular pelo teclado horizontal e clique/tap; mantidos os controles de melhorias e de confirmação do carro selecionado.
+- [x] **Ocultar a Garagem no menu principal.** Remover apenas o botão da tela de título; manter acessos necessários pelo campeonato e pelo botão “Trocar carro” da Corrida Livre.
+- [x] **Validação conjunta.** `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm smoke` devem passar após a implementação.

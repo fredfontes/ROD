@@ -238,3 +238,12 @@ input[type='range']:focus-visible { outline: 2px solid var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   .btn, .toggle i::after { transition: none; }
 }
+
+/* Free-play preview track changes fade through black while the live race scene is swapped. */
+.scene-curtain { position: absolute; inset: 0; z-index: 5; background: #050308; opacity: 0; pointer-events: none; transition: opacity 210ms ease; }
+.scene-curtain.active { opacity: 1; }
+.garage-carousel { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; align-items: center; gap: 12px; margin: 6px 0 14px; }
+.garage-carousel strong { text-align: center; color: var(--text); font-family: 'Oxanium', 'Rajdhani', sans-serif; font-size: clamp(19px, 3vw, 27px); letter-spacing: .035em; }
+.carousel-arrow { min-width: 48px; min-height: 46px; border: 1px solid var(--line); color: #fff; background: linear-gradient(120deg, #3c2143, #29203f); cursor: pointer; font-size: 20px; touch-action: manipulation; }
+.carousel-arrow:hover, .carousel-arrow:focus-visible { border-color: var(--accent); box-shadow: 0 0 12px rgba(180,58,255,.3); outline: none; }
+@media (max-width: 760px) { .garage-carousel { grid-template-columns: 56px minmax(0, 1fr) 56px; gap: 8px; } .carousel-arrow { min-width: 52px; min-height: 52px; } }
