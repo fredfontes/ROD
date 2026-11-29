@@ -21,4 +21,5 @@
   - Evidência: bloco `.glb`, ação `glb-clear` e o upload por input de arquivo removidos de `app.ts`.
 - [x] **Girar o modelo do carro com mouse ou dedo.** Arrastar horizontalmente no showroom gira o carro nos dois sentidos; o giro automático retoma depois de uma pausa.
   - Evidência: `Showroom.dragStart/dragBy/dragEnd` com captura de ponteiro no canvas; dica "Arraste o carro..." no card; capturas antes/depois do arrasto confirmam o giro.
-- [ ] **Publicar a versão 0.04.** Repetir a validação completa, salvar checkpoint, publicar na `main` e criar a branch de backup `0.04`.
+- [x] **Publicar a versão 0.04.** Repetir a validação completa, salvar checkpoint, publicar na `main` e criar a branch de backup `0.04`.
+  - Evidência: checkpoint Manus `ac596f0`; 57 testes, build e smoke OK; commit `b2601a0` na `main` e branch `0.04`; deploy do Pages concluído com o passo "Verificar publicação" aprovado; site servindo `assets/index-DFAx8jws.js`.
