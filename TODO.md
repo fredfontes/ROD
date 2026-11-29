@@ -11,5 +11,5 @@
   - Evidência: panorama em cilindro de raio 11× com altura 0,3× do raio; skyline instanciado com fachada texturizada (janelas, painéis e sujeira); galpões/silos com repetição de textura; pórticos visuais sobre a pista sem colisão.
 - [x] **Aceleração automática apenas no mobile.** Manter o acelerador automático restrito aos controles touch, sem afetar teclado.
   - Evidência: `TouchControls.push()` aplica `auto` somente ao toque; teclado continua manual.
-- [ ] **Validar e publicar a versão confirmada.** Passar `pnpm typecheck`, `pnpm test`, `pnpm build` e `timeout 600 pnpm smoke`; salvar o checkpoint do projeto Manus; atualizar a branch `main` do repositório GitHub ROD e criar a branch de backup `0.03`.
-  - Validação local concluída: typecheck, 57 testes, build e smoke OK.
+- [x] **Validar e publicar a versão confirmada.** Passar `pnpm typecheck`, `pnpm test`, `pnpm build` e `timeout 600 pnpm smoke`; salvar o checkpoint do projeto Manus; atualizar a branch `main` do repositório GitHub ROD e criar a branch de backup `0.03`.
+  - Evidência: typecheck, 57 testes, build e smoke OK; checkpoint Manus `1d2c9e9`; commit `a51ed85` na `main` do GitHub e branch de backup `0.03`; Pages publicando o bundle do Vite. O build legado da raiz do repositório também roda a cada push, então o workflow aguarda 75 s antes de publicar e verifica o site ao final.
