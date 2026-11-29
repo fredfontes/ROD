@@ -148,7 +148,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 'poco7', name: 'Poço 7', subtitle: 'Mina de Cobalto Abandonada',
     story: 'Onde o vírus escapou. Túneis escuros, sondas de perfuração e caminhões de minério largados no caminho.',
-    theme: { sky: [0x141b2c, 0x44526c], fog: 0x3d4a61, fogDensity: 0.0026, sun: 0xb6ccec, sunIntensity: 2.3, hemi: [0x8fa2c0, 0x23212c, 1.25], ground: 'ground', groundTint: 0x8b8492, barrier: 'concrete', accent: 0xff2bd6, mountains: 0x2b3444 },
+    theme: { sky: [0x2e211b, 0xb97c4a], fog: 0x7d563d, fogDensity: 0.0015, sun: 0xffc48a, sunIntensity: 2.5, hemi: [0xd9a67a, 0x3a2a20, 1.05], ground: 'ground', groundTint: 0x9c7f60, barrier: 'concrete', accent: 0xffa630, mountains: 0x4f3527 },
     radius: 200, harmonics: [[0.26, 2, 0.3], [0.1, 3, 1.2], [0.05, 5, 2]], heights: [[5, 2, 0.5], [2.5, 3, 2.1]], width: 17,
     branches: [{ from: 0.44, to: 0.6, inward: true, label: 'Atalho da Sonda' }],
     ramps: [{ path: 0, at: 0.05, len: 13, h: 2.4, lat: [-8.5, 8.5] }, { path: 1, at: 0.4, len: 12, h: 2.2, lat: [-7.5, 7.5] }, { path: 0, at: 0.74, len: 12, h: 2, lat: [0, 8.5] }],

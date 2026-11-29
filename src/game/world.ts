@@ -150,8 +150,8 @@ function panoramaTexture(src: string, tint: number, warm: number): THREE.Texture
   const texture = panoramaLoader.load(src, loaded => {
     const image = loaded.image as HTMLImageElement
     const srcW = image.naturalWidth
-    const bandTop = Math.round(image.naturalHeight * 0.28)
-    const bandH = Math.round(image.naturalHeight * 0.22)
+    const bandTop = Math.round(image.naturalHeight * 0.27)
+    const bandH = Math.round(image.naturalHeight * 0.33)
     const canvas = document.createElement('canvas')
     canvas.width = srcW * 3
     canvas.height = bandH
@@ -167,8 +167,13 @@ function panoramaTexture(src: string, tint: number, warm: number): THREE.Texture
     ctx.drawImage(image, 0, bandTop, srcW, bandH, srcW * 2, 0, srcW, bandH)
     ctx.filter = 'none'
     const color = new THREE.Color(tint)
+    // Hue of the track over the image luminance: harmonises without flattening the skyline.
+    ctx.globalCompositeOperation = 'color'
+    ctx.globalAlpha = 0.62
+    ctx.fillStyle = `#${color.getHexString()}`
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.globalCompositeOperation = 'soft-light'
-    ctx.globalAlpha = 0.36
+    ctx.globalAlpha = 0.24
     ctx.fillStyle = `#${color.getHexString()}`
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.globalCompositeOperation = 'multiply'
@@ -184,14 +189,18 @@ function panoramaTexture(src: string, tint: number, warm: number): THREE.Texture
     fade.addColorStop(1, 'rgba(0,0,0,0.7)')
     ctx.fillStyle = fade
     ctx.fillRect(0, canvas.height * 0.78, canvas.width, canvas.height * 0.22)
-    // Feather the top edge into the sky dome so the band has no visible cut line.
-    const topFade = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.12)
+    // Feather the top edge into the theme haze so the band melts into the sky dome.
+    const topFade = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.46)
     topFade.addColorStop(0, 'rgba(0,0,0,1)')
+    topFade.addColorStop(0.28, 'rgba(0,0,0,0.86)')
+    topFade.addColorStop(0.52, 'rgba(0,0,0,0.6)')
+    topFade.addColorStop(0.74, 'rgba(0,0,0,0.32)')
+    topFade.addColorStop(0.9, 'rgba(0,0,0,0.1)')
     topFade.addColorStop(1, 'rgba(0,0,0,0)')
     ctx.globalCompositeOperation = 'destination-out'
+    ctx.globalAlpha = 1
     ctx.fillStyle = topFade
-    ctx.fillRect(0, 0, canvas.width, canvas.height * 0.12)
-    ctx.globalCompositeOperation = 'source-over'
+    ctx.fillRect(0, 0, canvas.width, canvas.height * 0.46)
     loaded.image = canvas as unknown as HTMLImageElement
     loaded.colorSpace = THREE.SRGBColorSpace
     loaded.anisotropy = 8
@@ -202,6 +211,78 @@ function panoramaTexture(src: string, tint: number, warm: number): THREE.Texture
   texture.anisotropy = 8
   panoramaTextures.set(key, texture)
   return texture
+}
+
+const domeTextures = new Map<string, THREE.CanvasTexture>()
+const domeHex = (n: number) => `#${n.toString(16).padStart(6, '0')}`
+
+/**
+ * Full sky dome. The panorama's own sky band is stretched over the upper hemisphere so the sky has
+ * real cloud/smog texture, then the track gradient is laid over it and the horizon fades into the
+ * theme haze. The detailed city strip stays on its own cylinder, dissolving into this dome.
+ */
+function skyDomeTexture(id: string, sky: [number, number], fog: number, panoSrc?: string): THREE.CanvasTexture {
+  const key = `${id}|${sky[0]}|${sky[1]}|${fog}`
+  const cached = domeTextures.get(key)
+  if (cached) return cached
+  const W = 2048
+  const H = 1024
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext('2d')!
+  const paint = (clouds?: HTMLImageElement): void => {
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = 1
+    ctx.clearRect(0, 0, W, H)
+    const grad = ctx.createLinearGradient(0, 0, 0, H * 0.55)
+    grad.addColorStop(0, domeHex(sky[0]))
+    grad.addColorStop(0.34, domeHex(sky[0]))
+    grad.addColorStop(0.52, domeHex(sky[1]))
+    grad.addColorStop(0.74, domeHex(fog))
+    grad.addColorStop(1, domeHex(fog))
+    if (clouds) {
+      // Panorama sky stretched over the dome, tiled twice to wrap 360°.
+      const srcH = Math.round(clouds.naturalHeight * 0.42)
+      const dw = W / 2
+      ctx.filter = 'contrast(1.1) saturate(0.92)'
+      for (let i = 0; i < 2; i++) ctx.drawImage(clouds, 0, 0, clouds.naturalWidth, srcH, i * dw, 0, dw, H * 0.64)
+      ctx.filter = 'none'
+      // Theme gradient over the texture: keeps the clouds but pulls them into the track palette.
+      ctx.globalAlpha = 0.62
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, W, H * 0.55)
+      ctx.globalAlpha = 1
+    } else {
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, W, H * 0.55)
+    }
+    ctx.fillStyle = domeHex(fog)
+    ctx.fillRect(0, H * 0.55 - 1, W, H * 0.45 + 1)
+    // Soft haze lift right above the horizon so the city strip melts into the sky.
+    const lift = ctx.createLinearGradient(0, H * 0.30, 0, H * 0.56)
+    lift.addColorStop(0, 'rgba(0,0,0,0)')
+    lift.addColorStop(1, domeHex(fog))
+    ctx.globalAlpha = 0.85
+    ctx.fillStyle = lift
+    ctx.fillRect(0, H * 0.30, W, H * 0.26)
+    ctx.globalAlpha = 1
+  }
+  paint()
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = THREE.RepeatWrapping
+  if (panoSrc) {
+    const img = new Image()
+    img.onload = () => {
+      paint(img)
+      tex.needsUpdate = true
+    }
+    img.onerror = () => undefined
+    img.src = panoSrc
+  }
+  domeTextures.set(key, tex)
+  return tex
 }
 
 export class World {
@@ -304,14 +385,10 @@ export class World {
 
   private buildSky(): void {
     const th = this.def.theme
-    const geo = new THREE.SphereGeometry(1600, 32, 16)
-    const mat = new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color(th.sky[0]) }, horizon: { value: new THREE.Color(th.sky[1]) }, haze: { value: new THREE.Color(th.fog) } },
-      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 haze; varying vec3 vP;
-        void main(){ float h = vP.y; vec3 c = mix(horizon, top, smoothstep(0.0, 0.55, h)); c = mix(haze, c, smoothstep(-0.05, 0.12, h));
-        gl_FragColor = vec4(c, 1.0); }`,
+    const geo = new THREE.SphereGeometry(1600, 48, 24)
+    const mat = new THREE.MeshBasicMaterial({
+      map: skyDomeTexture(this.def.id, th.sky, th.fog, PANORAMAS[this.def.id]),
+      side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
     })
     const sky = new THREE.Mesh(geo, mat)
     sky.renderOrder = -10
@@ -340,14 +417,14 @@ export class World {
     if (panoPath) {
       const radius = Math.min(2600, this.def.radius * 11)
       // Height derived from the band aspect so the skyline keeps its proportions on screen.
-      const height = radius * 0.23
+      const height = radius * 0.34
       const backdrop = mesh(
         new THREE.CylinderGeometry(radius, radius, height, 96, 1, true),
         new THREE.MeshBasicMaterial({ map: panoramaTexture(panoPath, th.fog, th.sun), side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false, transparent: true }),
         false,
         false,
       )
-      backdrop.position.y = this.track.groundY + height * 0.42
+      backdrop.position.y = this.track.groundY + height * 0.44
       backdrop.renderOrder = -9
       backdrop.frustumCulled = false
       backdrop.name = `panorama-${this.def.id}`
@@ -515,7 +592,8 @@ export class World {
         frame.position.set(sg.x, sg.y, sg.z)
         frame.rotation.y = Math.atan2(sg.tx, sg.tz)
         // frame local +x must match road right (-tz, tx) → rotate so local x = right: heading convention gives right = (-cos h, sin h)… use explicit basis
-        frame.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(sg.rx, 0, sg.rz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(sg.tx, 0, sg.tz)))
+        // right × up = -tangent, so local +z must be -tangent for a proper (non-reflected) basis.
+        frame.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(sg.rx, 0, sg.rz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-sg.tx, 0, -sg.tz)))
         this.group.add(frame)
       }
     }
@@ -820,6 +898,26 @@ export class World {
     return this.track.clearance(x, z) > r + 3
   }
 
+  private dimCache = new Map<string, THREE.MeshStandardMaterial>()
+
+  /** Aerial perspective: the further from the racing line, the darker the object reads. */
+  private darkenByDistance(root: THREE.Object3D, offset: number): void {
+    const f = Math.max(0.5, Math.min(1, 1 - ((offset - 18) / 150) * 0.5))
+    if (f > 0.985) return
+    root.traverse(o => {
+      const m = (o as THREE.Mesh).material
+      if (!(m instanceof THREE.MeshStandardMaterial)) return
+      const key = `${m.uuid}|${f.toFixed(2)}`
+      let d = this.dimCache.get(key)
+      if (!d) {
+        d = m.clone()
+        d.color.multiplyScalar(f)
+        this.dimCache.set(key, d)
+      }
+      ;(o as THREE.Mesh).material = d
+    })
+  }
+
   /** Scatter a model or procedural object near the track on free ground. */
   private scatter(n: number, r: number, near: [number, number], make: () => THREE.Object3D | null, align = true): void {
     const main = this.track.main
@@ -834,6 +932,7 @@ export class World {
       if (!this.freeSpot(x, z, r)) continue
       const o = make()
       if (!o) return
+      this.darkenByDistance(o, off)
       o.position.set(x, this.track.groundY, z)
       o.rotation.y = align ? Math.atan2(f.tx, f.tz) + (this.rng() - 0.5) * 0.6 : this.rng() * Math.PI * 2
       this.group.add(o)
@@ -889,9 +988,9 @@ export class World {
       g.add(top)
       return g
     }
-    const chimney = (r: number, h: number) => {
+    const chimney = (r: number, h: number, m: THREE.Material = conc) => {
       const g = new THREE.Group()
-      const c = mesh(new THREE.CylinderGeometry(r * 0.7, r, h, 14), conc, true)
+      const c = mesh(new THREE.CylinderGeometry(r * 0.7, r, h, 14), m, true)
       c.position.y = h / 2
       g.add(c)
       for (let i = 0; i < 3; i++) {
@@ -915,65 +1014,110 @@ export class World {
     const cityTrim = new THREE.MeshStandardMaterial({ color: 0x8f8299, map: facade, roughness: 0.88, metalness: 0.42 })
     const cityGlass = new THREE.MeshStandardMaterial({ color: th.accent, emissive: th.accent, emissiveIntensity: 0.22, roughness: 0.72, metalness: 0.18 })
     const cityTower = (w: number, d: number, h: number) => {
+      const shell = cityShell
+      const trim = cityTrim
+      const glass = cityGlass
       const g = new THREE.Group()
-      const body = mesh(new THREE.BoxGeometry(w, h, d), cityShell, true)
+      const body = mesh(new THREE.BoxGeometry(w, h, d), shell, true)
       body.position.y = h / 2
       g.add(body)
       for (let i = 0; i < 3; i++) {
         const y = h * (0.2 + i * 0.23)
-        const ledge = mesh(new THREE.BoxGeometry(w * (i === 2 ? 0.88 : 1.04), 0.75, d * (i === 2 ? 0.88 : 1.04)), cityTrim, true, false)
+        const ledge = mesh(new THREE.BoxGeometry(w * (i === 2 ? 0.88 : 1.04), 0.75, d * (i === 2 ? 0.88 : 1.04)), trim, true, false)
         ledge.position.y = y
         g.add(ledge)
-        const windows = mesh(new THREE.BoxGeometry(w * 0.62, 0.5, 0.08), cityGlass, false, false)
+        const windows = mesh(new THREE.BoxGeometry(w * 0.62, 0.5, 0.08), glass, false, false)
         windows.position.set(0, y + h * 0.08, d / 2 + 0.06)
         g.add(windows)
       }
-      const cap = mesh(new THREE.BoxGeometry(w * 0.52, h * 0.06, d * 0.52), cityShell, true)
+      const cap = mesh(new THREE.BoxGeometry(w * 0.52, h * 0.06, d * 0.52), shell, true)
       cap.position.y = h * 1.03
       g.add(cap)
-      const antenna = mesh(new THREE.BoxGeometry(0.55, h * 0.16, 0.55), cityTrim, true, false)
+      const antenna = mesh(new THREE.BoxGeometry(0.55, h * 0.16, 0.55), trim, true, false)
       antenna.position.set(0, h * 1.13, 0)
       g.add(antenna)
       return g
     }
     const ship = (name: ModelName, h: number | null, s: number | null) => () => this.place(name, h, s)
-    // Near-track clutter
-    this.scatter(n(16), 1.2, [4, 12], ship('barrel', null, 1.4), false)
-    this.scatter(n(8), 1.5, [4, 14], ship('box', null, 1.3))
-    this.scatter(n(6), 2, [5, 16], ship('generator', null, 1.6))
-    this.scatter(n(6), 1.2, [4, 12], ship('propane', null, 1.6), false)
-    this.scatter(n(5), 7, [10, 40], ship('hauler', null, 13))
-    if (theme === 'mine') {
-      this.scatter(n(6), 8, [16, 60], ship('drill', 26, null))
-      this.scatter(n(10), 10, [30, 120], () => hall(14 + this.rng() * 10, 9 + this.rng() * 8, 20 + this.rng() * 14, rust))
-      this.scatter(n(8), 7, [20, 90], () => box(6 + this.rng() * 8, 4 + this.rng() * 6, 6 + this.rng() * 8, rust), false)
-      // High-rise mine-city blocks build a vertical skyline beyond the race corridor.
-      this.scatter(n(12), 16, [58, 148], () => cityTower(15 + this.rng() * 18, 16 + this.rng() * 14, 46 + this.rng() * 58), false)
-    } else if (theme === 'refinery') {
-      this.scatter(n(16), 9, [14, 90], () => silo(4 + this.rng() * 5, 10 + this.rng() * 18, steel), false)
-      this.scatter(n(6), 8, [18, 80], ship('drill', 22, null))
-      this.scatter(n(8), 10, [30, 120], () => hall(16, 10, 26, rust))
-    } else if (theme === 'foundry') {
-      this.scatter(n(10), 6, [18, 100], () => {
-        const g = chimney(3 + this.rng() * 2, 30 + this.rng() * 25)
-        return g
-      }, false)
-      this.scatter(n(10), 12, [25, 120], () => hall(18 + this.rng() * 8, 12 + this.rng() * 6, 28, rust))
-      this.scatter(n(6), 6, [14, 50], () => silo(4, 8, rust), false)
-    } else {
-      this.scatter(n(8), 14, [26, 120], () => hall(26, 14, 34, steel))
-      this.scatter(n(10), 5, [14, 60], () => box(4, 3 + this.rng() * 3, 8, steel))
-      this.scatter(n(6), 8, [20, 80], () => silo(5, 14, conc), false)
-      // The rescue platform is ringed by inhabited megacity towers, away from the flight pad.
-      this.scatter(n(14), 20, [68, 160], () => cityTower(20 + this.rng() * 26, 18 + this.rng() * 20, 70 + this.rng() * 86), false)
+    const containerMat = [rust, steel, new THREE.MeshStandardMaterial({ color: 0x6b4f45, metalness: 0.3, roughness: 0.8 })]
+    const containerStack = (): THREE.Object3D => {
+      const g = new THREE.Group()
+      const w = 2.4
+      const h = 2.6
+      const d = 6
+      let y = 0
+      const rows = 1 + Math.floor(this.rng() * 3)
+      for (let i = 0; i < rows; i++) {
+        const c = mesh(new THREE.BoxGeometry(w, h, d), containerMat[Math.floor(this.rng() * containerMat.length)], true)
+        c.position.set((this.rng() - 0.5) * 0.5, y + h / 2, (this.rng() - 0.5) * 0.8)
+        g.add(c)
+        y += h
+      }
+      return g
     }
-    // Distant industrial silhouettes fill gaps beyond the existing mid-ground structures.
-    if (theme === 'refinery') {
+    const pipeRack = (len: number): THREE.Object3D => {
+      const g = new THREE.Group()
+      for (let i = 0; i < 3; i++) {
+        const pipe = mesh(new THREE.CylinderGeometry(0.28, 0.28, len, 8), steel, true)
+        pipe.rotation.z = Math.PI / 2
+        pipe.position.set(0, 1.1 + i * 0.62, (i - 1) * 0.55)
+        g.add(pipe)
+      }
+      for (const s of [-1, 1]) {
+        const leg = mesh(new THREE.BoxGeometry(0.35, 2.4, 0.35), rust, true)
+        leg.position.set(s * (len / 2 - 0.6), 1.2, 0)
+        g.add(leg)
+      }
+      g.rotation.y = Math.PI / 2
+      return g
+    }
+    const scrapHeap = (): THREE.Object3D => {
+      const g = new THREE.Group()
+      for (let i = 0; i < 4; i++) {
+        const b = mesh(new THREE.BoxGeometry(1 + this.rng() * 1.6, 0.6 + this.rng() * 1.2, 1 + this.rng() * 1.4), rust, true)
+        b.position.set((this.rng() - 0.5) * 2.4, 0.4 + this.rng() * 0.6, (this.rng() - 0.5) * 2.4)
+        b.rotation.set(this.rng() * 0.5, this.rng() * Math.PI, this.rng() * 0.5)
+        g.add(b)
+      }
+      return g
+    }
+    // Near-track clutter: dense scrap hugging the barriers.
+    this.scatter(n(24), 1.2, [3, 12], ship('barrel', null, 1.4), false)
+    this.scatter(n(14), 1.5, [3, 14], ship('box', null, 1.3))
+    this.scatter(n(9), 2, [4, 16], ship('generator', null, 1.6))
+    this.scatter(n(9), 1.2, [3, 12], ship('propane', null, 1.6), false)
+    this.scatter(n(7), 7, [9, 40], ship('hauler', null, 13))
+    this.scatter(n(14), 3.2, [4, 15], containerStack, true)
+    this.scatter(n(9), 2.6, [5, 18], () => pipeRack(6 + this.rng() * 9), true)
+    this.scatter(n(7), 2.4, [4, 13], scrapHeap, false)
+    if (theme === 'mine') {
+      this.scatter(n(7), 8, [14, 55], ship('drill', 26, null))
+      this.scatter(n(12), 10, [24, 90], () => hall(14 + this.rng() * 10, 9 + this.rng() * 8, 20 + this.rng() * 14, rust))
+      this.scatter(n(10), 7, [16, 70], () => box(6 + this.rng() * 8, 4 + this.rng() * 6, 6 + this.rng() * 8, rust), false)
+      // Mid-distance megacity blocks close the gap between the track and the horizon.
+      this.scatter(n(14), 12, [26, 62], () => cityTower(12 + this.rng() * 14, 13 + this.rng() * 12, 34 + this.rng() * 44), false)
+      this.scatter(n(14), 16, [58, 148], () => cityTower(15 + this.rng() * 18, 16 + this.rng() * 14, 46 + this.rng() * 58), false)
+    } else if (theme === 'refinery') {
+      this.scatter(n(18), 9, [12, 80], () => silo(4 + this.rng() * 5, 10 + this.rng() * 18, steel), false)
+      this.scatter(n(8), 8, [14, 70], ship('drill', 22, null))
+      this.scatter(n(10), 10, [22, 110], () => hall(16, 10, 26, rust))
+      this.scatter(n(9), 8, [12, 40], () => hall(10 + this.rng() * 6, 7 + this.rng() * 5, 14 + this.rng() * 8, steel))
       this.scatter(n(12), 16, [50, 145], () => hall(22 + this.rng() * 18, 18 + this.rng() * 24, 30 + this.rng() * 20, steel), false)
-      this.scatter(n(8), 8, [35, 115], () => chimney(2.2 + this.rng() * 1.8, 48 + this.rng() * 38), false)
+      this.scatter(n(8), 8, [35, 115], () => chimney(2.2 + this.rng() * 1.8, 48 + this.rng() * 38, conc), false)
     } else if (theme === 'foundry') {
+      this.scatter(n(12), 6, [14, 90], () => chimney(3 + this.rng() * 2, 30 + this.rng() * 25), false)
+      this.scatter(n(12), 12, [20, 110], () => hall(18 + this.rng() * 8, 12 + this.rng() * 6, 28, rust))
+      this.scatter(n(8), 6, [12, 45], () => silo(4, 8, rust), false)
+      this.scatter(n(8), 7, [12, 38], () => hall(10 + this.rng() * 5, 8 + this.rng() * 5, 16 + this.rng() * 8, rust))
       this.scatter(n(10), 18, [55, 145], () => hall(24 + this.rng() * 18, 17 + this.rng() * 24, 36 + this.rng() * 22, rust), false)
       this.scatter(n(8), 10, [40, 120], () => silo(5 + this.rng() * 3, 22 + this.rng() * 20, steel), false)
+    } else {
+      this.scatter(n(10), 14, [20, 110], () => hall(26, 14, 34, steel))
+      this.scatter(n(12), 5, [12, 55], () => box(4, 3 + this.rng() * 3, 8, steel))
+      this.scatter(n(8), 8, [16, 70], () => silo(5, 14, conc), false)
+      // The rescue platform is ringed by inhabited megacity towers, away from the flight pad.
+      this.scatter(n(14), 12, [26, 64], () => cityTower(14 + this.rng() * 16, 14 + this.rng() * 14, 40 + this.rng() * 50), false)
+      this.scatter(n(14), 20, [68, 160], () => cityTower(20 + this.rng() * 26, 18 + this.rng() * 20, 70 + this.rng() * 86), false)
     }
     // Visual-only gantries cross above the road; no collision or simulation geometry is added.
     const gantryMat = new THREE.MeshStandardMaterial({ color: 0x74617e, map: facade, roughness: 0.86, metalness: 0.42, emissive: th.accent, emissiveIntensity: 0.035 })
