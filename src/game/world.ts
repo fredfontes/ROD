@@ -51,6 +51,155 @@ const checker = () =>
     }
   })
 
+const ridgeTexCache = new Map<string, THREE.CanvasTexture>()
+
+const propTexCache = new Map<string, THREE.CanvasTexture>()
+
+/**
+ * Weather-beaten surface for the industrial props (halls, silos, barriers): plate seams,
+ * corrugation, rust bleeds and grime, painted dark so distant masses read as silhouettes.
+ */
+function propTexture(style: 'steel' | 'rust' | 'concrete', base: number, accent: number): THREE.CanvasTexture {
+  const key = `${style}|${base}|${accent}`
+  const hit = propTexCache.get(key)
+  if (hit) return hit
+  const c = new THREE.Color(base)
+  const warm = new THREE.Color(accent)
+  const rgba = (col: THREE.Color, k: number, a: number) => {
+    const s = col.clone().multiplyScalar(k).convertLinearToSRGB()
+    return `rgba(${Math.round(s.r * 255)},${Math.round(s.g * 255)},${Math.round(s.b * 255)},${a})`
+  }
+  const t = canvasTexture(512, 512, g => {
+    g.fillStyle = rgba(c, 1, 1)
+    g.fillRect(0, 0, 512, 512)
+    if (style === 'concrete') {
+      // poured panels with recessed joints
+      for (let x = 0; x <= 512; x += 128) {
+        g.fillStyle = rgba(c, 0.5, 0.85)
+        g.fillRect(x - 1.5, 0, 3, 512)
+        g.fillStyle = rgba(c, 1.35, 0.25)
+        g.fillRect(x + 1.5, 0, 2, 512)
+      }
+      for (let y = 0; y <= 512; y += 128) {
+        g.fillStyle = rgba(c, 0.5, 0.85)
+        g.fillRect(0, y - 1.5, 512, 3)
+        g.fillStyle = rgba(c, 1.3, 0.22)
+        g.fillRect(0, y + 1.5, 512, 2)
+      }
+      for (let i = 0; i < 90; i++) {
+        g.fillStyle = rgba(c, 0.55 + Math.random() * 0.6, 0.1 + Math.random() * 0.18)
+        g.beginPath()
+        g.ellipse(Math.random() * 512, Math.random() * 512, 10 + Math.random() * 60, 8 + Math.random() * 40, Math.random() * 3, 0, Math.PI * 2)
+        g.fill()
+      }
+    } else if (style === 'steel') {
+      // corrugated sheeting
+      for (let x = 0; x < 512; x += 10) {
+        g.fillStyle = rgba(c, x % 20 === 0 ? 1.25 : 0.72, 0.55)
+        g.fillRect(x, 0, 5, 512)
+      }
+      for (let y = 40; y < 512; y += 120) {
+        g.fillStyle = rgba(c, 0.55, 0.5)
+        g.fillRect(0, y, 512, 2)
+      }
+    } else {
+      // welded plates with heavy oxidation
+      for (let y = 0; y < 512; y += 64) {
+        g.fillStyle = rgba(c, 0.6, 0.55)
+        g.fillRect(0, y, 512, 3)
+      }
+      for (let i = 0; i < 70; i++) {
+        g.fillStyle = rgba(warm, 0.6 + Math.random() * 0.7, 0.08 + Math.random() * 0.22)
+        g.beginPath()
+        g.ellipse(Math.random() * 512, Math.random() * 512, 8 + Math.random() * 50, 6 + Math.random() * 34, Math.random() * 3, 0, Math.PI * 2)
+        g.fill()
+      }
+    }
+    // rust bleeding downwards from joints and bolts
+    for (let i = 0; i < 46; i++) {
+      const x = Math.random() * 512
+      const y = Math.random() * 380
+      const h = 40 + Math.random() * 130
+      const grad = g.createLinearGradient(0, y, 0, y + h)
+      grad.addColorStop(0, rgba(warm, 0.8, 0.35))
+      grad.addColorStop(1, rgba(warm, 0.8, 0))
+      g.fillStyle = grad
+      g.fillRect(x, y, 1.5 + Math.random() * 4, h)
+    }
+    // soot and dust speckle
+    for (let i = 0; i < 2200; i++) {
+      g.fillStyle = rgba(c, Math.random() < 0.5 ? 0.4 : 1.5, 0.04 + Math.random() * 0.09)
+      g.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 3, 1 + Math.random() * 3)
+    }
+  })
+  t.repeat.set(2, 2)
+  t.anisotropy = 8
+  propTexCache.set(key, t)
+  return t
+}
+
+/**
+ * Rock/mesa surface for the distant ridges: horizontal strata, erosion streaks and dust,
+ * tinted with the track's own rock and haze colours so the mass belongs to the panorama.
+ */
+function ridgeTexture(rock: number, haze: number, hazeMix: number, repeat: number): THREE.CanvasTexture {
+  const key = `${rock}|${haze}|${hazeMix}|${repeat}`
+  const hit = ridgeTexCache.get(key)
+  if (hit) return hit
+  const rockC = new THREE.Color(rock)
+  const hazeC = new THREE.Color(haze)
+  const rgba = (c: THREE.Color, k: number, a: number) => {
+    const s = c.clone().multiplyScalar(k).convertLinearToSRGB()
+    return `rgba(${Math.round(s.r * 255)},${Math.round(s.g * 255)},${Math.round(s.b * 255)},${a})`
+  }
+  const t = canvasTexture(1024, 512, g => {
+    g.fillStyle = rgba(rockC, 0.72, 1)
+    g.fillRect(0, 0, 1024, 512)
+    // sedimentary bands of ore, shale and packed dust
+    for (let y = 0; y < 512; ) {
+      const h = 4 + Math.random() * 22
+      g.fillStyle = rgba(rockC, 0.4 + Math.random() * 0.6, 0.35 + Math.random() * 0.4)
+      g.fillRect(0, y, 1024, h)
+      if (Math.random() < 0.45) {
+        g.fillStyle = rgba(rockC, 0.26, 0.5)
+        g.fillRect(0, y + h - 1.5, 1024, 1.5)
+      }
+      y += h
+    }
+    // gullies running down the slope
+    for (let i = 0; i < 90; i++) {
+      const x = Math.random() * 1024
+      g.strokeStyle = rgba(rockC, Math.random() < 0.5 ? 0.32 : 0.95, 0.1 + Math.random() * 0.16)
+      g.lineWidth = 1 + Math.random() * 5
+      g.beginPath()
+      g.moveTo(x, Math.random() * 180)
+      g.lineTo(x + (Math.random() - 0.5) * 34, 512)
+      g.stroke()
+    }
+    for (let i = 0; i < 2400; i++) {
+      g.fillStyle = rgba(rockC, Math.random() * 1.25, 0.05 + Math.random() * 0.1)
+      g.fillRect(Math.random() * 1024, Math.random() * 512, 1 + Math.random() * 3, 1 + Math.random() * 3)
+    }
+    // haze pools at the foot of the ridge so it dissolves into the horizon
+    const foot = g.createLinearGradient(0, 512, 0, 290)
+    foot.addColorStop(0, rgba(hazeC, 1, 0.5 + hazeMix * 0.32))
+    foot.addColorStop(0.5, rgba(hazeC, 1, 0.2 + hazeMix * 0.16))
+    foot.addColorStop(1, rgba(hazeC, 1, 0))
+    g.fillStyle = foot
+    g.fillRect(0, 290, 1024, 222)
+    // crest kept in shadow, which is what makes the mass read as a silhouette
+    const crest = g.createLinearGradient(0, 0, 0, 220)
+    crest.addColorStop(0, 'rgba(0,0,0,0.34)')
+    crest.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = crest
+    g.fillRect(0, 0, 1024, 220)
+  })
+  t.repeat.set(repeat, 1)
+  t.anisotropy = 8
+  ridgeTexCache.set(key, t)
+  return t
+}
+
 type Seg = { x: number; y: number; z: number; tx: number; tz: number; rx: number; rz: number; s: number }
 
 function samples(p: Path, from = 0, to = p.length, step = 2): Seg[] {
@@ -127,6 +276,9 @@ const mesh = (g: THREE.BufferGeometry, m: THREE.Material, cast = false, receive 
 
 type CrusherView = { c: Crusher; hammer: THREE.Object3D; drop: number; lamps: THREE.MeshStandardMaterial }
 type SmokeSource = { x: number; y: number; z: number; color: number; rate: number; size: number }
+
+/** Atmosphere colour distant geometry fades into: the theme haze, sunk into shadow. */
+const hazeOf = (fog: number) => new THREE.Color(fog).lerp(new THREE.Color(0x070509), 0.46).getHex()
 
 const PANORAMAS: Record<string, string> = {
   poco7: 'assets/environments/sky/poco7-panorama.jpg',
@@ -335,8 +487,11 @@ export class World {
   /** Scene background, fog and sky dome. */
   applyEnvironment(scene: THREE.Scene): void {
     const th = this.def.theme
-    scene.background = new THREE.Color(th.fog)
-    scene.fog = new THREE.FogExp2(th.fog, th.fogDensity)
+    const haze = hazeOf(th.fog)
+    scene.background = new THREE.Color(haze)
+    // Slightly thinner than the theme value so far geometry keeps its texture instead of
+    // dissolving into a flat silhouette.
+    scene.fog = new THREE.FogExp2(haze, th.fogDensity * 0.68)
   }
 
   /**
@@ -350,19 +505,26 @@ export class World {
     const c = document.createElement('canvas')
     c.width = c.height = size
     const g = c.getContext('2d')!
-    g.fillStyle = '#464056'
+    g.fillStyle = '#332e42'
     g.fillRect(0, 0, size, size)
     for (let i = 0; i < 40; i++) {
       const shade = 26 + Math.floor(this.rng() * 26)
       g.fillStyle = `rgb(${shade + 8},${shade + 2},${shade + 16})`
       g.fillRect(this.rng() * size, this.rng() * size, 18 + this.rng() * 46, 10 + this.rng() * 30)
     }
-    // Window grid: 6 columns x 8 rows, some cells lit in the track accent colour.
+    // Window grid: 6 columns x 8 rows with deep reveals, a few cells lit warm.
     for (let y = 0; y < 8; y++) {
+      // floor slab: a light band that keeps the facade legible from far away
+      g.fillStyle = 'rgba(150,140,168,0.16)'
+      g.fillRect(0, 6 + y * 31, size, 3)
       for (let x = 0; x < 6; x++) {
-        const lit = this.rng() < 0.16
-        g.fillStyle = lit ? `rgba(255,226,196,0.55)` : 'rgba(14,14,22,0.55)'
-        g.fillRect(10 + x * 40, 12 + y * 30, 22, 15)
+        const lit = this.rng() < 0.2
+        g.fillStyle = 'rgba(8,8,14,0.8)'
+        g.fillRect(8 + x * 41, 12 + y * 31, 26, 19)
+        g.fillStyle = lit ? `rgba(255,${180 + Math.floor(this.rng() * 60)},130,0.85)` : 'rgba(46,44,62,0.9)'
+        g.fillRect(10 + x * 41, 14 + y * 31, 22, 15)
+        g.fillStyle = 'rgba(10,10,16,0.7)'
+        g.fillRect(20 + x * 41, 14 + y * 31, 2, 15)
       }
     }
     // Structural seams and streaks.
@@ -387,7 +549,7 @@ export class World {
     const th = this.def.theme
     const geo = new THREE.SphereGeometry(1600, 48, 24)
     const mat = new THREE.MeshBasicMaterial({
-      map: skyDomeTexture(this.def.id, th.sky, th.fog, PANORAMAS[this.def.id]),
+      map: skyDomeTexture(this.def.id, th.sky, hazeOf(th.fog), PANORAMAS[this.def.id]),
       side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
     })
     const sky = new THREE.Mesh(geo, mat)
@@ -396,22 +558,11 @@ export class World {
     sky.name = 'sky'
     this.group.add(sky)
     // distant ridge silhouettes
-    const ridge = new THREE.CylinderGeometry(1, 1, 1, 96, 1, true)
-    const pos = ridge.attributes.position as THREE.BufferAttribute
-    for (let i = 0; i < pos.count; i++) {
-      if (pos.getY(i) > 0) {
-        const a = Math.atan2(pos.getZ(i), pos.getX(i))
-        const h = 0.55 + 0.3 * Math.sin(a * 5 + 1) + 0.18 * Math.sin(a * 13 + 2) + 0.1 * Math.sin(a * 29)
-        pos.setY(i, h)
-      } else pos.setY(i, -0.2)
-    }
-    ridge.computeVertexNormals()
     const R = this.def.radius * 4.5
-    const ridgeColor = new THREE.Color(th.mountains).lerp(new THREE.Color(th.fog), 0.45)
-    const m = new THREE.Mesh(ridge, new THREE.MeshStandardMaterial({ color: ridgeColor, roughness: 1, metalness: 0, flatShading: true, side: THREE.DoubleSide }))
-    m.scale.set(R, 90, R)
-    m.position.y = this.track.groundY
-    this.group.add(m)
+    const far = this.mesaRing(R * 1.07, 190, th.mountains, th.fog, 0.85, 2, 3)
+    far.renderOrder = -8.6
+    this.group.add(far)
+    this.group.add(this.mesaRing(R, 120, th.mountains, th.fog, 0.4, 1, 4))
 
     const panoPath = PANORAMAS[this.def.id]
     if (panoPath) {
@@ -457,6 +608,43 @@ export class World {
     }
   }
 
+  /**
+   * A ring of distant mesas: stepped crests so the skyline reads as plateaus rather than a
+   * smooth wall, textured with the track's rock and haze colours and kept in shadow.
+   */
+  private mesaRing(radius: number, height: number, rock: number, haze: number, hazeMix: number, seed: number, repeat: number): THREE.Mesh {
+    const geo = new THREE.CylinderGeometry(1, 1, 1, 224, 8, true)
+    const pos = geo.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i)
+      const y = pos.getY(i)
+      const z = pos.getZ(i)
+      const a = Math.atan2(z, x)
+      const t = y + 0.5
+      const raw = 0.66 + 0.2 * Math.sin(a * 3 + seed) + 0.11 * Math.sin(a * 7 + seed * 2.3) + 0.05 * Math.sin(a * 19 + seed * 4.1)
+      // quantise the crest into terraces: flat tops and steep flanks, like eroded mesas
+      const stepped = Math.round(raw * 7) / 7
+      const h = raw * 0.4 + stepped * 0.6
+      const rad = 1 + 0.05 * Math.sin(a * 9 + seed) + 0.02 * Math.sin(a * 31 + seed * 1.7)
+      pos.setXYZ(i, x * rad, t * height * h, z * rad)
+    }
+    geo.computeVertexNormals()
+    const mat = new THREE.MeshBasicMaterial({
+      map: ridgeTexture(rock, haze, hazeMix, repeat),
+      side: THREE.DoubleSide,
+      fog: false,
+      depthWrite: false,
+      toneMapped: false,
+    })
+    const m = new THREE.Mesh(geo, mat)
+    m.scale.set(radius, 1, radius)
+    m.position.y = this.track.groundY - 8
+    m.renderOrder = -8
+    m.frustumCulled = false
+    m.name = 'ridge'
+    return m
+  }
+
   private buildGround(): void {
     const th = this.def.theme
     const size = this.def.radius * 10
@@ -470,7 +658,9 @@ export class World {
 
   private barrierMat(): THREE.MeshStandardMaterial {
     const th = this.def.theme
-    return this.lib.material(th.barrier, { color: th.barrier === 'concrete' ? 0xb0aaa0 : 0x9a8a7a, metalness: th.barrier === 'concrete' ? 0 : 0.4, roughness: 0.9 })
+    const base = th.barrier === 'concrete' ? 0x7d766b : 0x6d6058
+    const color = new THREE.Color(base).lerp(new THREE.Color(th.mountains), 0.3).getHex()
+    return this.lib.material(th.barrier, { color, metalness: th.barrier === 'concrete' ? 0 : 0.4, roughness: 0.9 })
   }
 
   private buildPath(p: Path): void {
@@ -521,7 +711,10 @@ export class World {
     inst.receiveShadow = true
     this.group.add(inst)
     // Retaining walls from the road edge down to the ground so raised sections look solid.
-    const wallMat = this.lib.material('concrete', { color: 0x8c857a, side: THREE.DoubleSide })
+    const wallMat = this.lib.material('concrete', {
+      color: new THREE.Color(0x6f6a60).lerp(new THREE.Color(this.def.theme.mountains), 0.34).getHex(),
+      side: THREE.DoubleSide,
+    })
     for (const side of [-1, 1]) this.group.add(mesh(skirt(segs, side * (hw + 0.4), 0, this.track.groundY - 1), wallMat))
     // Lamps every ~45 m along the outside of the main loop.
     for (const sg of segs) this.boxes.push({ x: sg.x, z: sg.z, r: hw + 2 })
@@ -902,7 +1095,7 @@ export class World {
 
   /** Aerial perspective: the further from the racing line, the darker the object reads. */
   private darkenByDistance(root: THREE.Object3D, offset: number): void {
-    const f = Math.max(0.5, Math.min(1, 1 - ((offset - 18) / 150) * 0.5))
+    const f = Math.max(0.36, Math.min(1, 1 - ((offset - 10) / 70) * 0.62))
     if (f > 0.985) return
     root.traverse(o => {
       const m = (o as THREE.Mesh).material
@@ -968,9 +1161,22 @@ export class World {
       }
     }
     const theme = this.def.props
-    const steel = this.lib.material('metal', { color: 0x8d8496, metalness: 0.5, roughness: 0.7, repeat: [3, 2] })
-    const rust = this.lib.material('rust', { color: 0x8a6272, metalness: 0.3, repeat: [3, 2] })
-    const conc = this.lib.material('concrete', { color: 0x8a8492, repeat: [4, 3] })
+    // Props share the track's palette: dark, warm and textured so they sit inside the haze
+    // instead of glowing pale against the panorama.
+    const tint = (base: number, k: number, haze: number) =>
+      new THREE.Color(base).lerp(new THREE.Color(th.mountains), haze).multiplyScalar(k).getHex()
+    const steel = new THREE.MeshStandardMaterial({
+      map: propTexture('steel', tint(0x9c96a4, 0.62, 0.3), th.accent),
+      metalness: 0.38, roughness: 0.76,
+    })
+    const rust = new THREE.MeshStandardMaterial({
+      map: propTexture('rust', tint(0x9a6a58, 0.62, 0.28), th.accent),
+      metalness: 0.22, roughness: 0.86,
+    })
+    const conc = new THREE.MeshStandardMaterial({
+      map: propTexture('concrete', tint(0x8a8492, 0.66, 0.34), th.accent),
+      metalness: 0.04, roughness: 0.94,
+    })
     const box = (w: number, h: number, d: number, m: THREE.Material) => {
       const o = mesh(new THREE.BoxGeometry(w, h, d), m, true)
       o.position.y = h / 2
@@ -1010,12 +1216,18 @@ export class World {
       return g
     }
     const facade = this.facadeTexture()
-    const cityShell = new THREE.MeshStandardMaterial({ color: 0xc8bcd4, map: facade, roughness: 0.92, metalness: 0.28 })
-    const cityTrim = new THREE.MeshStandardMaterial({ color: 0x8f8299, map: facade, roughness: 0.88, metalness: 0.42 })
+    const cityShell = new THREE.MeshStandardMaterial({ color: 0x6f6679, map: facade, roughness: 0.92, metalness: 0.28 })
+    const cityTrim = new THREE.MeshStandardMaterial({ color: 0x51485c, map: facade, roughness: 0.88, metalness: 0.42 })
     const cityGlass = new THREE.MeshStandardMaterial({ color: th.accent, emissive: th.accent, emissiveIntensity: 0.22, roughness: 0.72, metalness: 0.18 })
     const cityTower = (w: number, d: number, h: number) => {
-      const shell = cityShell
-      const trim = cityTrim
+      // Tile the facade by size so windows stay a readable size at any distance.
+      const tex = facade.clone()
+      tex.repeat.set(Math.max(1, Math.round(w / 7)), Math.max(1, Math.round(h / 9)))
+      tex.needsUpdate = true
+      const shell = cityShell.clone()
+      shell.map = tex
+      const trim = cityTrim.clone()
+      trim.map = tex
       const glass = cityGlass
       const g = new THREE.Group()
       const body = mesh(new THREE.BoxGeometry(w, h, d), shell, true)

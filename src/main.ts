@@ -1,8 +1,12 @@
 import './styles/main.css'
+import * as THREE from 'three'
 import { App } from './app'
 import { Audio } from './engine/audio'
 import { carStore } from './engine/carStore'
 import { Library } from './game/library'
+
+// Dev-only handle so tooling and screenshot scripts can raycast into the running scene.
+if (import.meta.env.DEV) (window as unknown as { THREE: typeof THREE }).THREE = THREE
 
 /** Boot: preload textures, models and audio with a real progress bar, then start the app. */
 async function boot(): Promise<void> {

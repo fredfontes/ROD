@@ -35,3 +35,9 @@
   - Evidência: `darkenByDistance()` aplicado em `scatter()` clona materiais `MeshStandardMaterial` (cache `dimCache`) multiplicando a cor por um fator de 1,0 a 0,5 entre 18 e 168 unidades de afastamento.
 - [x] **Publicar a versão 0.05.** Repetir a validação completa, salvar checkpoint, publicar na `main` e criar a branch de backup `0.05`.
   - Evidência: typecheck, 57 testes, build e smoke OK; capturas em `shots/v05/`.
+- [x] **Escurecer e texturizar o cenário 3D mais ao fundo.** Os volumes distantes (galpões, silos, torres e as mesetas de horizonte) apareciam como blocos claros e lisos; dar a eles textura coerente com o tema e fazê-los escurecer com a distância.
+  - Evidência: `propTexture()` gera superfícies de chapa ondulada, chapa soldada e concreto com juntas, manchas e escorridos de ferrugem para `steel`/`rust`/`conc`, tingidas pela paleta da pista; `ridgeTexture()` e `mesaRing()` dão ao anel de montanhas duas camadas de mesetas texturizadas e escuras; a fachada das torres ganhou grades de janelas com laje iluminada e `repeat` proporcional ao tamanho de cada torre (janelas legíveis a distância); `darkenByDistance()` passou a ir de 1,0 a 0,36 entre 10 e 80 unidades; barreira, muro de contenção e casca das torres foram escurecidos.
+- [x] **Corrigir a névoa clara que “lavava” o fundo.** A cor de névoa era mais clara que os objetos, então tudo ao longe convergia para um tom salmão chapado; separar a névoa atmosférica (mais escura) do tom usado para tingir o panorama e afinar a densidade para a textura sobreviver à distância.
+  - Evidência: `hazeOf()` escurece a cor da névoa em 46% e alimenta `scene.fog`, o fundo e a base do domo do céu; densidade multiplicada por 0,68; o panorama continua tingido pela cor original do tema.
+- [x] **Publicar a versão 0.06.** Validar, salvar checkpoint, publicar na `main` e criar a branch de backup `0.06`.
+  - Evidência: typecheck, 57 testes, build e smoke OK; capturas em `shots/v06/`.
