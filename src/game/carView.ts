@@ -16,6 +16,8 @@ export type CarModel = {
   wheelRadius: number
   paint: THREE.MeshStandardMaterial[]
   brake: THREE.MeshStandardMaterial
+  taillights: THREE.MeshStandardMaterial
+  headlight: THREE.SpotLight
   custom: boolean
 }
 
@@ -26,7 +28,7 @@ export function buildCar(def: CarDef, color: number, lib: Library, override?: TH
   const root = new THREE.Group()
   const body = new THREE.Group()
   root.add(body)
-  const brake = new THREE.MeshStandardMaterial({ color: 0x330505, emissive: 0xff2010, emissiveIntensity: 0.25, roughness: 0.6 })
+  const brake = new THREE.MeshStandardMaterial({ color: 0x701018, emissive: 0xff2010, emissiveIntensity: 0.7, roughness: 0.6 })
   if (override) {
     const model = override.clone(true)
     normalizeModel(model, manifest?.length ?? st.length, manifest?.rotationY)
@@ -39,8 +41,9 @@ export function buildCar(def: CarDef, color: number, lib: Library, override?: TH
       }
     })
     body.add(model)
+    const lamps = fitLamps(root, body)
     const rig = rigWheels(root, body, model)
-    return { root, body, wheels: rig?.wheels ?? [], steer: rig?.steer ?? [], exhausts: [new THREE.Vector3(0.4, 0.5, -st.length / 2), new THREE.Vector3(-0.4, 0.5, -st.length / 2)], wheelRadius: rig?.radius ?? st.wheel, paint: [], brake, custom: true }
+    return { root, body, wheels: rig?.wheels ?? [], steer: rig?.steer ?? [], exhausts: [new THREE.Vector3(0.4, 0.5, -st.length / 2), new THREE.Vector3(-0.4, 0.5, -st.length / 2)], wheelRadius: rig?.radius ?? st.wheel, paint: [], brake, taillights: lamps.taillights, headlight: lamps.headlight, custom: true }
   }
 
   const L = st.length
@@ -55,7 +58,8 @@ export function buildCar(def: CarDef, color: number, lib: Library, override?: TH
   const dark = new THREE.MeshStandardMaterial({ color: st.accent, roughness: 0.8, metalness: 0.3 })
   const glass = new THREE.MeshStandardMaterial({ color: 0x0b1014, roughness: 0.25, metalness: 0.6 })
   const chrome = new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 0.35, metalness: 0.9 })
-  const lightMat = new THREE.MeshStandardMaterial({ color: 0xfff1c0, emissive: 0xffd890, emissiveIntensity: 1.2, roughness: 0.4 })
+  const lightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffead5, emissiveIntensity: 2.5, roughness: 0.25 })
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0x8f1825, emissive: 0xff243c, emissiveIntensity: 0.75, roughness: 0.42 })
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = body) => {
     const m = new THREE.Mesh(geo, mat)
     m.position.set(x, y, z)
@@ -125,13 +129,9 @@ export function buildCar(def: CarDef, color: number, lib: Library, override?: TH
     p.rotation.x = (i % 3 - 1) * 0.12
     p.rotation.z = side * 0.05
   }
-  // Bull bar + headlights
+  // Bull bar; lamps are fitted to the final silhouette below.
   const bb = add(new THREE.BoxGeometry(W * 0.9, 0.12, 0.12), chrome, 0, base + 0.15, L / 2 + 0.1)
   bb.castShadow = false
-  for (const sx of [-1, 1]) {
-    add(new THREE.BoxGeometry(0.32, 0.12, 0.05), lightMat, sx * W * 0.32, base + H * 0.25, L / 2 + 0.02)
-    add(new THREE.BoxGeometry(0.36, 0.1, 0.05), brake, sx * W * 0.32, base + H * 0.45, -L / 2 - 0.02)
-  }
   // Spoiler
   if (st.spoiler) {
     add(new THREE.BoxGeometry(W * 0.95, 0.07, 0.45), paint2, 0, base + H * 0.95, -L * 0.45)
@@ -166,7 +166,43 @@ export function buildCar(def: CarDef, color: number, lib: Library, override?: TH
     wheels.push(w)
     if (sz > 0) steer.push(pivot)
   }
-  return { root, body, wheels, steer, exhausts, wheelRadius: wr, paint: [paint, paint2], brake, custom: false }
+  const lamps = fitLamps(root, body, lightMat, tailMat)
+  return { root, body, wheels, steer, exhausts, wheelRadius: wr, paint: [paint, paint2], brake, taillights: lamps.taillights, headlight: lamps.headlight, custom: false }
+}
+
+/**
+ * Lamps follow each car's real silhouette: the front pair sits on the nose corners, the rear pair on
+ * the tail corners, both taken from the body bounding box so every GLB keeps its own lamp layout.
+ */
+function fitLamps(
+  root: THREE.Group,
+  body: THREE.Group,
+  frontMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffead5, emissiveIntensity: 3.2, roughness: 0.22 }),
+  rearMat = new THREE.MeshStandardMaterial({ color: 0x8f1825, emissive: 0xff243c, emissiveIntensity: 0.75, roughness: 0.42 }),
+): { headlight: THREE.SpotLight; taillights: THREE.MeshStandardMaterial } {
+  body.updateMatrixWorld(true)
+  const box = new THREE.Box3().setFromObject(body)
+  const size = box.getSize(new THREE.Vector3())
+  const y = box.min.y + size.y * 0.42
+  const lampW = Math.max(0.22, size.x * 0.16)
+  const lampH = Math.max(0.1, size.y * 0.09)
+  const zFront = box.max.z - size.z * 0.02
+  const zRear = box.min.z + size.z * 0.02
+  for (const sx of [-1, 1]) {
+    const front = new THREE.Mesh(new THREE.BoxGeometry(lampW, lampH, 0.07), frontMat)
+    front.position.set(sx * size.x * 0.31, y, zFront)
+    front.castShadow = false
+    body.add(front)
+    const rear = new THREE.Mesh(new THREE.BoxGeometry(lampW * 1.1, lampH, 0.07), rearMat)
+    rear.position.set(sx * size.x * 0.32, y * 0.94, zRear)
+    rear.castShadow = false
+    body.add(rear)
+  }
+  const headlight = new THREE.SpotLight(0xffead5, 140, 80, Math.PI / 5, 0.45, 1.1)
+  headlight.position.set(0, y + 0.1, zFront)
+  headlight.target.position.set(0, y - 1.6, zFront + 26)
+  root.add(headlight, headlight.target)
+  return { headlight, taillights: rearMat }
 }
 
 /** Fit a model: longest horizontal axis along +Z, length `length`, wheels on y = 0, centred. */

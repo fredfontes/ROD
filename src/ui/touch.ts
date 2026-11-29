@@ -5,8 +5,8 @@ const LEFT = svg('M15 4 L6 12 L15 20 Z')
 const RIGHT = svg('M9 4 L18 12 L9 20 Z')
 
 /**
- * On-screen racing controls for phones/tablets: steering pads on the left, throttle, brake and
- * nitro on the right. With auto-throttle on, the car accelerates unless the brake is held.
+ * On-screen racing controls for phones/tablets: steering pads on the left, throttle and brake on the right; in manual-throttle mode,
+ * nitro sits directly above the brake. With auto-throttle on, the car accelerates unless the brake is held.
  */
 export class TouchControls {
   readonly el: HTMLDivElement

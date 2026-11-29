@@ -128,6 +128,80 @@ const mesh = (g: THREE.BufferGeometry, m: THREE.Material, cast = false, receive 
 type CrusherView = { c: Crusher; hammer: THREE.Object3D; drop: number; lamps: THREE.MeshStandardMaterial }
 type SmokeSource = { x: number; y: number; z: number; color: number; rate: number; size: number }
 
+const PANORAMAS: Record<string, string> = {
+  poco7: 'assets/environments/sky/poco7-panorama.jpg',
+  refinaria: 'assets/environments/sky/refinaria-panorama.jpg',
+  fundicao: 'assets/environments/sky/fundicao-panorama.jpg',
+  plataforma: 'assets/environments/sky/plataforma-panorama.jpg',
+}
+const panoramaLoader = new THREE.TextureLoader()
+const panoramaTextures = new Map<string, THREE.Texture>()
+
+/**
+ * The concept panoramas are oblique/aerial views, so mapping them straight onto a sphere tilts the
+ * city. Instead, crop the level horizon band, mirror it for a seamless 360° wrap and grade it toward
+ * the track palette. The result is drawn on a cylinder, which keeps the horizon truly level.
+ */
+function panoramaTexture(src: string, tint: number, warm: number): THREE.Texture {
+  const key = `${src}|${tint}`
+  const cached = panoramaTextures.get(key)
+  if (cached) return cached
+  const texture = panoramaLoader.load(src, loaded => {
+    const image = loaded.image as HTMLImageElement
+    const srcW = image.naturalWidth
+    const bandTop = Math.round(image.naturalHeight * 0.02)
+    const bandH = Math.round(image.naturalHeight * 0.52)
+    const canvas = document.createElement('canvas')
+    canvas.width = srcW * 2
+    canvas.height = bandH
+    const ctx = canvas.getContext('2d')!
+    ctx.filter = 'saturate(.62) contrast(1.04) brightness(.94)'
+    ctx.drawImage(image, 0, bandTop, srcW, bandH, 0, 0, srcW, bandH)
+    // Mirrored half hides the seam of a non-tileable concept image.
+    ctx.save()
+    ctx.translate(canvas.width, 0)
+    ctx.scale(-1, 1)
+    ctx.drawImage(image, 0, bandTop, srcW, bandH, 0, 0, srcW, bandH)
+    ctx.restore()
+    ctx.filter = 'none'
+    const color = new THREE.Color(tint)
+    ctx.globalCompositeOperation = 'soft-light'
+    ctx.globalAlpha = 0.55
+    ctx.fillStyle = `#${color.getHexString()}`
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.globalCompositeOperation = 'multiply'
+    ctx.globalAlpha = 0.18
+    const warmColor = new THREE.Color(warm)
+    ctx.fillStyle = `#${warmColor.getHexString()}`
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = 1
+    // Soft haze at the very bottom blends the band into the ground plane.
+    const fade = ctx.createLinearGradient(0, canvas.height * 0.82, 0, canvas.height)
+    fade.addColorStop(0, 'rgba(0,0,0,0)')
+    fade.addColorStop(1, 'rgba(0,0,0,0.55)')
+    ctx.fillStyle = fade
+    ctx.fillRect(0, canvas.height * 0.82, canvas.width, canvas.height * 0.18)
+    // Feather the top edge into the sky dome so the band has no visible cut line.
+    const topFade = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.16)
+    topFade.addColorStop(0, 'rgba(0,0,0,1)')
+    topFade.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.globalCompositeOperation = 'destination-out'
+    ctx.fillStyle = topFade
+    ctx.fillRect(0, 0, canvas.width, canvas.height * 0.16)
+    ctx.globalCompositeOperation = 'source-over'
+    loaded.image = canvas as unknown as HTMLImageElement
+    loaded.colorSpace = THREE.SRGBColorSpace
+    loaded.anisotropy = 4
+    loaded.needsUpdate = true
+  }, undefined, error => console.warn(`Panorama ${src} failed to load`, error))
+  texture.wrapS = THREE.RepeatWrapping
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  panoramaTextures.set(key, texture)
+  return texture
+}
+
 export class World {
   readonly group = new THREE.Group()
   readonly track: Track
@@ -182,6 +256,50 @@ export class World {
     scene.fog = new THREE.FogExp2(th.fog, th.fogDensity)
   }
 
+  /**
+   * Tiled building facade: panel seams, window rows with a few lit cells and vertical grime.
+   * Shared by every skyline/tower mesh so detail reads at distance without extra draw calls.
+   */
+  private facadeCache?: THREE.CanvasTexture
+  private facadeTexture(): THREE.CanvasTexture {
+    if (this.facadeCache) return this.facadeCache
+    const size = 256
+    const c = document.createElement('canvas')
+    c.width = c.height = size
+    const g = c.getContext('2d')!
+    g.fillStyle = '#464056'
+    g.fillRect(0, 0, size, size)
+    for (let i = 0; i < 40; i++) {
+      const shade = 26 + Math.floor(this.rng() * 26)
+      g.fillStyle = `rgb(${shade + 8},${shade + 2},${shade + 16})`
+      g.fillRect(this.rng() * size, this.rng() * size, 18 + this.rng() * 46, 10 + this.rng() * 30)
+    }
+    // Window grid: 6 columns x 8 rows, some cells lit in the track accent colour.
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 6; x++) {
+        const lit = this.rng() < 0.16
+        g.fillStyle = lit ? `rgba(255,226,196,0.55)` : 'rgba(14,14,22,0.55)'
+        g.fillRect(10 + x * 40, 12 + y * 30, 22, 15)
+      }
+    }
+    // Structural seams and streaks.
+    g.strokeStyle = 'rgba(8,8,14,0.75)'
+    g.lineWidth = 2
+    for (let x = 0; x <= size; x += 64) {
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, size); g.stroke()
+    }
+    for (let i = 0; i < 26; i++) {
+      g.fillStyle = `rgba(6,6,12,${0.12 + this.rng() * 0.2})`
+      g.fillRect(this.rng() * size, this.rng() * size, 1 + this.rng() * 3, 12 + this.rng() * 60)
+    }
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.repeat.set(3, 5)
+    this.facadeCache = t
+    return t
+  }
+
   private buildSky(): void {
     const th = this.def.theme
     const geo = new THREE.SphereGeometry(1600, 32, 16)
@@ -210,10 +328,53 @@ export class World {
     }
     ridge.computeVertexNormals()
     const R = this.def.radius * 4.5
-    const m = new THREE.Mesh(ridge, new THREE.MeshStandardMaterial({ color: th.mountains, roughness: 1, flatShading: true, side: THREE.DoubleSide }))
-    m.scale.set(R, 150, R)
+    const ridgeColor = new THREE.Color(th.mountains).lerp(new THREE.Color(th.fog), 0.45)
+    const m = new THREE.Mesh(ridge, new THREE.MeshStandardMaterial({ color: ridgeColor, roughness: 1, metalness: 0, flatShading: true, side: THREE.DoubleSide }))
+    m.scale.set(R, 90, R)
     m.position.y = this.track.groundY
     this.group.add(m)
+
+    const panoPath = PANORAMAS[this.def.id]
+    if (panoPath) {
+      const radius = Math.min(2600, this.def.radius * 11)
+      const height = radius * 0.3
+      const backdrop = mesh(
+        new THREE.CylinderGeometry(radius, radius, height, 72, 1, true),
+        new THREE.MeshBasicMaterial({ map: panoramaTexture(panoPath, th.fog, th.sun), side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false, transparent: true }),
+        false,
+        false,
+      )
+      backdrop.position.y = this.track.groundY + height * 0.34
+      backdrop.renderOrder = -9
+      backdrop.frustumCulled = false
+      backdrop.name = `panorama-${this.def.id}`
+      this.group.add(backdrop)
+    }
+    if (this.def.id === 'poco7' || this.def.id === 'plataforma') {
+      const count = 96
+      const skylineGeo = new THREE.BoxGeometry(1, 1, 1)
+      const palette = this.def.id === 'poco7' ? [0x3a3348, 0x2c3044, 0x453a52] : [0x33374e, 0x2b3145, 0x3e3a55]
+      const skylineMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: this.facadeTexture(), roughness: 0.94, metalness: 0.12 })
+      const skyline = new THREE.InstancedMesh(skylineGeo, skylineMat, count)
+      const dummy = new THREE.Object3D()
+      const radius = this.def.radius * 4.2
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2
+        const r = radius * (0.86 + this.rng() * 0.24)
+        const h = 34 + this.rng() * 96
+        dummy.position.set(Math.cos(a) * r, this.track.groundY + h / 2, Math.sin(a) * r)
+        dummy.scale.set(14 + this.rng() * 26, h, 14 + this.rng() * 26)
+        dummy.rotation.y = this.rng() * Math.PI
+        dummy.updateMatrix()
+        skyline.setMatrixAt(i, dummy.matrix)
+        skyline.setColorAt(i, new THREE.Color(palette[i % palette.length]).multiplyScalar(0.85 + this.rng() * 0.25))
+      }
+      skyline.instanceMatrix.needsUpdate = true
+      if (skyline.instanceColor) skyline.instanceColor.needsUpdate = true
+      skyline.castShadow = skyline.receiveShadow = false
+      skyline.frustumCulled = false
+      this.group.add(skyline)
+    }
   }
 
   private buildGround(): void {
@@ -705,9 +866,9 @@ export class World {
       }
     }
     const theme = this.def.props
-    const steel = this.lib.material('metal', { color: 0x7a7470, metalness: 0.5, roughness: 0.75 })
-    const rust = this.lib.material('rust', { color: 0x9a7a60, metalness: 0.3 })
-    const conc = this.lib.material('concrete', { color: 0x9a948a })
+    const steel = this.lib.material('metal', { color: 0x8d8496, metalness: 0.5, roughness: 0.7, repeat: [3, 2] })
+    const rust = this.lib.material('rust', { color: 0x8a6272, metalness: 0.3, repeat: [3, 2] })
+    const conc = this.lib.material('concrete', { color: 0x8a8492, repeat: [4, 3] })
     const box = (w: number, h: number, d: number, m: THREE.Material) => {
       const o = mesh(new THREE.BoxGeometry(w, h, d), m, true)
       o.position.y = h / 2
@@ -746,6 +907,32 @@ export class World {
       g.add(roof)
       return g
     }
+    const facade = this.facadeTexture()
+    const cityShell = new THREE.MeshStandardMaterial({ color: 0xc8bcd4, map: facade, roughness: 0.92, metalness: 0.28 })
+    const cityTrim = new THREE.MeshStandardMaterial({ color: 0x8f8299, map: facade, roughness: 0.88, metalness: 0.42 })
+    const cityGlass = new THREE.MeshStandardMaterial({ color: th.accent, emissive: th.accent, emissiveIntensity: 0.22, roughness: 0.72, metalness: 0.18 })
+    const cityTower = (w: number, d: number, h: number) => {
+      const g = new THREE.Group()
+      const body = mesh(new THREE.BoxGeometry(w, h, d), cityShell, true)
+      body.position.y = h / 2
+      g.add(body)
+      for (let i = 0; i < 3; i++) {
+        const y = h * (0.2 + i * 0.23)
+        const ledge = mesh(new THREE.BoxGeometry(w * (i === 2 ? 0.88 : 1.04), 0.75, d * (i === 2 ? 0.88 : 1.04)), cityTrim, true, false)
+        ledge.position.y = y
+        g.add(ledge)
+        const windows = mesh(new THREE.BoxGeometry(w * 0.62, 0.5, 0.08), cityGlass, false, false)
+        windows.position.set(0, y + h * 0.08, d / 2 + 0.06)
+        g.add(windows)
+      }
+      const cap = mesh(new THREE.BoxGeometry(w * 0.52, h * 0.06, d * 0.52), cityShell, true)
+      cap.position.y = h * 1.03
+      g.add(cap)
+      const antenna = mesh(new THREE.BoxGeometry(0.55, h * 0.16, 0.55), cityTrim, true, false)
+      antenna.position.set(0, h * 1.13, 0)
+      g.add(antenna)
+      return g
+    }
     const ship = (name: ModelName, h: number | null, s: number | null) => () => this.place(name, h, s)
     // Near-track clutter
     this.scatter(n(16), 1.2, [4, 12], ship('barrel', null, 1.4), false)
@@ -757,6 +944,8 @@ export class World {
       this.scatter(n(6), 8, [16, 60], ship('drill', 26, null))
       this.scatter(n(10), 10, [30, 120], () => hall(14 + this.rng() * 10, 9 + this.rng() * 8, 20 + this.rng() * 14, rust))
       this.scatter(n(8), 7, [20, 90], () => box(6 + this.rng() * 8, 4 + this.rng() * 6, 6 + this.rng() * 8, rust), false)
+      // High-rise mine-city blocks build a vertical skyline beyond the race corridor.
+      this.scatter(n(12), 16, [58, 148], () => cityTower(15 + this.rng() * 18, 16 + this.rng() * 14, 46 + this.rng() * 58), false)
     } else if (theme === 'refinery') {
       this.scatter(n(16), 9, [14, 90], () => silo(4 + this.rng() * 5, 10 + this.rng() * 18, steel), false)
       this.scatter(n(6), 8, [18, 80], ship('drill', 22, null))
@@ -772,6 +961,36 @@ export class World {
       this.scatter(n(8), 14, [26, 120], () => hall(26, 14, 34, steel))
       this.scatter(n(10), 5, [14, 60], () => box(4, 3 + this.rng() * 3, 8, steel))
       this.scatter(n(6), 8, [20, 80], () => silo(5, 14, conc), false)
+      // The rescue platform is ringed by inhabited megacity towers, away from the flight pad.
+      this.scatter(n(14), 20, [68, 160], () => cityTower(20 + this.rng() * 26, 18 + this.rng() * 20, 70 + this.rng() * 86), false)
+    }
+    // Distant industrial silhouettes fill gaps beyond the existing mid-ground structures.
+    if (theme === 'refinery') {
+      this.scatter(n(12), 16, [50, 145], () => hall(22 + this.rng() * 18, 18 + this.rng() * 24, 30 + this.rng() * 20, steel), false)
+      this.scatter(n(8), 8, [35, 115], () => chimney(2.2 + this.rng() * 1.8, 48 + this.rng() * 38), false)
+    } else if (theme === 'foundry') {
+      this.scatter(n(10), 18, [55, 145], () => hall(24 + this.rng() * 18, 17 + this.rng() * 24, 36 + this.rng() * 22, rust), false)
+      this.scatter(n(8), 10, [40, 120], () => silo(5 + this.rng() * 3, 22 + this.rng() * 20, steel), false)
+    }
+    // Visual-only gantries cross above the road; no collision or simulation geometry is added.
+    const gantryMat = new THREE.MeshStandardMaterial({ color: 0x74617e, map: facade, roughness: 0.86, metalness: 0.42, emissive: th.accent, emissiveIntensity: 0.035 })
+    for (const fraction of [0.19, 0.47, 0.76]) {
+      const f = main.frameAt(main.length * fraction)
+      const yaw = Math.atan2(f.tx, f.tz)
+      const across = new THREE.Mesh(new THREE.BoxGeometry(main.hw * 2 + 12, 1.1, 1.4), gantryMat)
+      across.position.set(f.x, f.y + 18, f.z)
+      across.rotation.y = yaw
+      across.castShadow = false
+      across.receiveShadow = false
+      this.group.add(across)
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(1.1, 18, 1.4), gantryMat)
+        post.position.set(f.x + f.rx * side * (main.hw + 5.5), f.y + 9, f.z + f.rz * side * (main.hw + 5.5))
+        post.rotation.y = yaw
+        post.castShadow = false
+        post.receiveShadow = false
+        this.group.add(post)
+      }
     }
     // Chimney smoke sources: tall procedural chimneys smoke from the top.
     this.group.traverse(o => {

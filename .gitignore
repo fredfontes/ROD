@@ -2,8 +2,10 @@ node_modules/
 dist/
 shots/
 /.manus-webdev/preview-identity.json
+# Assets restored from assets.lock.json
 /assets/share/favicon.png
 /assets/share/og.png
+# Assets restored from assets.lock.json
 /assets/models/cars-ref/agulha.png
 /assets/models/cars-ref/mamute.png
 /assets/models/cars-ref/rato.png
@@ -12,3 +14,13 @@ shots/
 /assets/models/cars/mamute.glb
 /assets/models/cars/rato.glb
 /assets/models/cars/sucateiro.glb
+# Assets restored from assets.lock.json
+/assets/concepts/tracks/fundicao-industrial.png
+/assets/concepts/tracks/plataforma-megacity.png
+/assets/concepts/tracks/poco7-city.png
+/assets/concepts/tracks/refinaria-industrial.png
+# Assets restored from assets.lock.json
+/assets/environments/sky/fundicao-panorama.png
+/assets/environments/sky/plataforma-panorama.png
+/assets/environments/sky/poco7-panorama.png
+/assets/environments/sky/refinaria-panorama.png

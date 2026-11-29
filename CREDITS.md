@@ -48,3 +48,8 @@ Os assets ficam no próprio repositório (public/assets), com caminhos relativos
 ## Rodada 0.02: carros e sons próprios
 - Modelos 3D dos carros (`public/assets/cars/{sucateiro,rato,mamute,agulha}.glb`): gerados com IA (Manus, imagem → 3D) a partir das artes de referência do projeto (`assets/models/cars-ref/`), otimizados para web. As rodas são separadas e animadas em tempo de execução (`src/game/wheelSplit.ts`).
 - Sons de motor por carro (`engine_steady`, `engine_rato`, `engine_mamute`, `engine_agulha`), derrapagem (`tire_skid`), freio (`brake_squeal`) e nitro (`nitro_loop`): gerados com IA (Manus) para o ROD, combinados com síntese Web Audio em `src/engine/audio.ts`.
+
+## Ambientes das pistas (2026-11-28)
+- Quatro imagens-conceito para orientar Poço 7 (megacidade sobre mina), Refinaria Tóxica (complexo químico), Fundição Rubra (altos-fornos) e Plataforma Ômega (megacidade/base de resgate), geradas por IA (Manus).
+- Quatro panoramas ambientais originais — `assets/environments/sky/{poco7,refinaria,fundicao,plataforma}-panorama.png` — gerados por IA (Manus) e registrados no projeto. Os fundos do GitHub Pages são JPEGs otimizados em `public/assets/environments/sky/`, derivados desses PNGs. O panorama gerado para a Refinaria contém duas faixas duplicadas; a versão de runtime usa somente a faixa superior coerente, sem modificar o PNG-fonte.
+- A arquitetura de pista também inclui torres procedurais de megacidade em Poço 7 e Plataforma Ômega; as estruturas fabris existentes foram mantidas em Refinaria Tóxica e Fundição Rubra. Nenhum asset, código ou pista de POD ou tufg foi copiado.

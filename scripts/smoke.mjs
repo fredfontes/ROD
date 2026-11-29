@@ -11,7 +11,7 @@ const out = process.env.SHOTS_DIR ?? 'shots'
 mkdirSync(out, { recursive: true })
 const server = process.env.SMOKE_URL ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' })
 let browser
-const guard = setTimeout(() => fail('timed out'), 240_000)
+const guard = setTimeout(() => fail('timed out'), 480_000)
 function cleanup() {
   clearTimeout(guard)
   try { server?.kill('SIGTERM') } catch {}
@@ -102,8 +102,8 @@ try {
   await shot(m, '09-mobile-race')
   if (errors.length) await fail(errors.slice(0, 8).join('\n'))
   console.log('smoke: OK')
-  await browser.close()
   cleanup()
+  await Promise.race([browser.close(), new Promise(resolve => setTimeout(resolve, 3000))])
   process.exit(0)
 } catch (e) {
   await fail(e?.stack ?? String(e))

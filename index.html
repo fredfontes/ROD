@@ -11,13 +11,13 @@
     <link rel="preload" href="./fonts/ManusCC0-Regular.ttf" as="font" type="font/ttf" crossorigin />
     <style>
       html, body { margin: 0; height: 100%; background: #16100c; }
-      #boot { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #16100c; color: #f2e6d0; font-family: system-ui, sans-serif; transition: opacity .5s; }
+      #boot { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(ellipse at center, #241326 0%, #16100c 66%); color: #f2e6d0; font-family: 'Oxanium', 'Rajdhani', system-ui, sans-serif; transition: opacity .5s; }
       #boot.done { opacity: 0; pointer-events: none; }
       #boot img { width: 56px; height: 56px; }
-      #boot .boot-title { font-weight: 800; font-size: clamp(40px, 9vw, 84px); letter-spacing: .12em; color: #ffa630; line-height: 1; text-shadow: 0 3px 0 #5a2a08; }
+      #boot .boot-title { font-weight: 800; font-size: clamp(40px, 9vw, 84px); letter-spacing: .12em; color: #ff2bd6; line-height: 1; text-shadow: 0 0 24px rgba(255,43,214,.55); }
       #boot .boot-sub { letter-spacing: .4em; font-size: 13px; color: #c8b89a; margin-top: -8px; }
-      #boot .boot-bar { width: min(320px, 70vw); height: 8px; background: #2c221a; border: 1px solid #5a4630; }
-      #boot .boot-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #d8a612, #ff7a1a); transition: width .15s; }
+      #boot .boot-bar { width: min(320px, 70vw); height: 10px; background: #2c221a; border: 1px solid #ff2bd6; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+      #boot .boot-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #bd17a0, #ff2bd6, #ff9bed); box-shadow: 0 0 12px #ff2bd6; transition: width .15s; }
       #boot .boot-pct { font-size: 13px; color: #c8b89a; min-height: 1em; }
     </style>
   </head>

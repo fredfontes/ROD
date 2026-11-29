@@ -148,7 +148,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 'poco7', name: 'Poço 7', subtitle: 'Mina de Cobalto Abandonada',
     story: 'Onde o vírus escapou. Túneis escuros, sondas de perfuração e caminhões de minério largados no caminho.',
-    theme: { sky: [0x3b2a22, 0xc07a45], fog: 0x9a6440, fogDensity: 0.0026, sun: 0xffc48a, sunIntensity: 2.4, hemi: [0xd9a67a, 0x3a2a20, 1.1], ground: 'ground', groundTint: 0xb08a6a, barrier: 'concrete', accent: 0xffa630, mountains: 0x5a3a2a },
+    theme: { sky: [0x141b2c, 0x44526c], fog: 0x3d4a61, fogDensity: 0.0026, sun: 0xb6ccec, sunIntensity: 2.3, hemi: [0x8fa2c0, 0x23212c, 1.25], ground: 'ground', groundTint: 0x8b8492, barrier: 'concrete', accent: 0xff2bd6, mountains: 0x2b3444 },
     radius: 200, harmonics: [[0.26, 2, 0.3], [0.1, 3, 1.2], [0.05, 5, 2]], heights: [[5, 2, 0.5], [2.5, 3, 2.1]], width: 17,
     branches: [{ from: 0.44, to: 0.6, inward: true, label: 'Atalho da Sonda' }],
     ramps: [{ path: 0, at: 0.05, len: 13, h: 2.4, lat: [-8.5, 8.5] }, { path: 1, at: 0.4, len: 12, h: 2.2, lat: [-7.5, 7.5] }, { path: 0, at: 0.74, len: 12, h: 2, lat: [0, 8.5] }],
@@ -160,7 +160,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 'refinaria', name: 'Refinaria Tóxica', subtitle: 'Complexo de Processamento Delta',
     story: 'Tanques rachados vazam lodo verde. A névoa corrói a lataria e as poças derretem pneus.',
-    theme: { sky: [0x1c2a1e, 0x7f9a4a], fog: 0x5d7340, fogDensity: 0.003, sun: 0xe8ffb0, sunIntensity: 2.1, hemi: [0xb9d68a, 0x1e2a18, 1.0], ground: 'rust', groundTint: 0x7d8a5a, barrier: 'metal', accent: 0x7dff3a, mountains: 0x2e3a26 },
+    theme: { sky: [0x1a2620, 0x6d8452], fog: 0x4d6140, fogDensity: 0.0026, sun: 0xdcf0a8, sunIntensity: 2.1, hemi: [0xa8c47e, 0x1b2418, 1.0], ground: 'rust', groundTint: 0x5d6647, barrier: 'metal', accent: 0x7dff3a, mountains: 0x2a3524 },
     radius: 215, harmonics: [[0.2, 3, 0.8], [0.14, 2, 2.4], [0.04, 6, 0.4]], heights: [[4, 3, 1.4], [3, 1, 0.2]], width: 16,
     branches: [{ from: 0.06, to: 0.2, offset: 40, inward: false, rise: 4, label: 'Viaduto dos Tanques' }, { from: 0.57, to: 0.73, inward: true, label: 'Canal de Escoamento' }],
     ramps: [{ path: 1, at: 0.45, len: 12, h: 1.8, lat: [-7, 7] }, { path: 0, at: 0.48, len: 12, h: 2.2, lat: [-8, 0] }, { path: 0, at: 0.84, len: 12, h: 2.3, lat: [-8, 8] }],

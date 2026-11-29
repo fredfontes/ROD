@@ -227,11 +227,12 @@ export class Race {
       dh = Math.atan2(Math.sin(dh), Math.cos(dh))
       v.m.root.position.set(x, y, z)
       v.m.root.rotation.y = c.prev.heading + dh * alpha
+      v.m.headlight.visible = c === (this.player ?? this.sim.cars[this.demoTarget]) && !c.destroyed
       v.m.body.rotation.x = c.pitch
       v.m.body.rotation.z = -c.roll
       for (const w of v.m.wheels) w.rotation.x += (c.forwardSpeed / v.m.wheelRadius) * frameDt
       for (const s of v.m.steer) s.rotation.y = c.steerVis
-      v.m.brake.emissiveIntensity = c.forwardSpeed > 1 && c.throttleVis <= 0 ? 1.6 : 0.25
+      v.m.taillights.emissiveIntensity = c.braking > 0.08 ? 4.2 : 0.7
       if (c.destroyed && !v.wreck) {
         v.wreck = true
         v.m.root.traverse(o => {

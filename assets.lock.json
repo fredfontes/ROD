@@ -1,6 +1,14 @@
 {
   "version": 2,
   "groups": {
+    "concepts": {
+      "name": "Concepts",
+      "order": 30
+    },
+    "environments": {
+      "name": "Environments",
+      "order": 50
+    },
     "models": {
       "name": "Models",
       "order": 20
@@ -8,10 +16,70 @@
     "share": {
       "name": "Share",
       "order": 10
+    },
+    "track-concepts": {
+      "name": "Track Concepts",
+      "order": 40
     }
   },
   "bundles": {},
   "assets": {
+    "assets/concepts/tracks/fundicao-industrial.png": {
+      "path": "/manus-storage/game/sha256/49e5439210eeb0f0eae1c672a8c4416df13970a956a4cc52eb6b9ba024581207.png",
+      "sha256": "sha256:49e5439210eeb0f0eae1c672a8c4416df13970a956a4cc52eb6b9ba024581207",
+      "size": 6654766,
+      "assetType": "image",
+      "groupId": "track-concepts"
+    },
+    "assets/concepts/tracks/plataforma-megacity.png": {
+      "path": "/manus-storage/game/sha256/c445add5624433e0d5a9f9b5a103b94ec80159d50df4c285b30e10fee5e61afb.png",
+      "sha256": "sha256:c445add5624433e0d5a9f9b5a103b94ec80159d50df4c285b30e10fee5e61afb",
+      "size": 6636541,
+      "assetType": "image",
+      "groupId": "track-concepts"
+    },
+    "assets/concepts/tracks/poco7-city.png": {
+      "path": "/manus-storage/game/sha256/361ff3a191e2d2c0581a0f272fbe0efdf5718eb7b4aeeedbc54c6716ecd74284.png",
+      "sha256": "sha256:361ff3a191e2d2c0581a0f272fbe0efdf5718eb7b4aeeedbc54c6716ecd74284",
+      "size": 7161303,
+      "assetType": "image",
+      "groupId": "track-concepts"
+    },
+    "assets/concepts/tracks/refinaria-industrial.png": {
+      "path": "/manus-storage/game/sha256/0b205b1459e285c69dfe0f4c05849c375652f2a5564dd939ec363e5438e015ef.png",
+      "sha256": "sha256:0b205b1459e285c69dfe0f4c05849c375652f2a5564dd939ec363e5438e015ef",
+      "size": 7286678,
+      "assetType": "image",
+      "groupId": "track-concepts"
+    },
+    "assets/environments/sky/fundicao-panorama.png": {
+      "path": "/manus-storage/game/sha256/3f8500b4980ccdba45c08d3dbec54cdc30b03c3abd7a721a072518f841698095.png",
+      "sha256": "sha256:3f8500b4980ccdba45c08d3dbec54cdc30b03c3abd7a721a072518f841698095",
+      "size": 5357923,
+      "assetType": "image",
+      "groupId": "environments"
+    },
+    "assets/environments/sky/plataforma-panorama.png": {
+      "path": "/manus-storage/game/sha256/1cfb4323a82e75d5fde3b539970997f10bceed251303c9e3f69c5c10f86e5c35.png",
+      "sha256": "sha256:1cfb4323a82e75d5fde3b539970997f10bceed251303c9e3f69c5c10f86e5c35",
+      "size": 5634950,
+      "assetType": "image",
+      "groupId": "environments"
+    },
+    "assets/environments/sky/poco7-panorama.png": {
+      "path": "/manus-storage/game/sha256/a0e2385446bb003f2ab0f9216227758bf7e1e3cce37cf3932a0e7dd8141e23f4.png",
+      "sha256": "sha256:a0e2385446bb003f2ab0f9216227758bf7e1e3cce37cf3932a0e7dd8141e23f4",
+      "size": 6183012,
+      "assetType": "image",
+      "groupId": "environments"
+    },
+    "assets/environments/sky/refinaria-panorama.png": {
+      "path": "/manus-storage/game/sha256/0c79d3872cf92ce5ab623954dbad574616fc688f7f9c0bfdbf5b3c558398d2a1.png",
+      "sha256": "sha256:0c79d3872cf92ce5ab623954dbad574616fc688f7f9c0bfdbf5b3c558398d2a1",
+      "size": 5913166,
+      "assetType": "image",
+      "groupId": "environments"
+    },
     "assets/models/cars-ref/agulha.png": {
       "path": "/manus-storage/game/sha256/2527015aff48b9816297ebf5bd2971166899e2b52afe339066706c807c0347e0.png",
       "sha256": "sha256:2527015aff48b9816297ebf5bd2971166899e2b52afe339066706c807c0347e0",
