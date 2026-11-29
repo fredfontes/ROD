@@ -3,7 +3,7 @@
  * Everything here is plain data so rules/tests can import it without three.js.
  */
 
-export type CarId = 'sucateiro' | 'rato' | 'mamute' | 'agulha'
+export type CarId = 'sucateiro' | 'rato' | 'mamute' | 'agulha' | 'tatu' | 'marimbondo' | 'cegonha' | 'caldeira'
 export type UpgradeId = 'motor' | 'blindagem' | 'pneus' | 'nitro'
 
 export type CarStats = {
@@ -64,19 +64,45 @@ export const CARS: CarDef[] = [
     stats: { maxSpeed: 67.5, accel: 23.5, grip: 6.4, steer: 1.95, damageTaken: 1.3, mass: 0.9, nitro: 1.12 },
     style: { length: 4.7, width: 1.9, height: 0.95, color: 0x9e2a2a, accent: 0xe8e2d0, cabin: 'none', spoiler: true, plates: 1, wheel: 0.4 },
   },
+  {
+    id: 'tatu', name: 'Tatu', blurb: 'Seis rodas e arado de mina. Nada o tira da pista.',
+    stats: { maxSpeed: 56, accel: 22.5, grip: 7.5, steer: 1.9, damageTaken: 0.6, mass: 1.55, nitro: 0.94 },
+    style: { length: 5.0, width: 2.15, height: 1.35, color: 0x6f7444, accent: 0x26241f, cabin: 'high', spoiler: false, plates: 6, wheel: 0.46 },
+  },
+  {
+    id: 'marimbondo', name: 'Marimbondo', blurb: 'Gaiola tubular e aerofólio de caminhão. Ferra e foge.',
+    stats: { maxSpeed: 64, accel: 27, grip: 7.9, steer: 2.3, damageTaken: 1.16, mass: 0.88, nitro: 1.08 },
+    style: { length: 4.2, width: 1.95, height: 1.0, color: 0xc4552a, accent: 0x1f1f1f, cabin: 'none', spoiler: true, plates: 2, wheel: 0.42 },
+  },
+  {
+    id: 'cegonha', name: 'Cegonha', blurb: 'Caminhão-guindaste de dois eixos. Peso de oficina inteira.',
+    stats: { maxSpeed: 54, accel: 20.5, grip: 7.7, steer: 1.72, damageTaken: 0.78, mass: 1.7, nitro: 0.9 },
+    style: { length: 6.2, width: 2.4, height: 2.0, color: 0x3f6f7a, accent: 0xc9a227, cabin: 'high', spoiler: false, plates: 4, wheel: 0.55 },
+  },
+  {
+    id: 'caldeira', name: 'Caldeira', blurb: 'Caldeira a vapor soldada no chassi. Arranca como explosão.',
+    stats: { maxSpeed: 60, accel: 26, grip: 6.7, steer: 1.95, damageTaken: 1.1, mass: 1.25, nitro: 1.16 },
+    style: { length: 4.6, width: 2.05, height: 1.8, color: 0x7a4a2c, accent: 0x2b2b2b, cabin: 'high', spoiler: false, plates: 3, wheel: 0.48 },
+  },
 ]
 
 export const carById = (id: string): CarDef => CARS.find(c => c.id === id) ?? CARS[0]
 
 export type RivalDef = { id: string; name: string; car: CarId; color: number; skill: number; aggression: number }
 
-/** Five rival survivors. `skill` scales their target speed (0..1), `aggression` their line choice. */
+/**
+ * Seven rival survivors. `skill` scales their target speed (0..1), `aggression` their line choice.
+ * The grid has eight seats: the player takes one car and every rival gets a different one
+ * (see `setups()` in app.ts, which hands the leftover car to whoever clashes).
+ */
 export const RIVALS: RivalDef[] = [
   { id: 'vibora', name: 'Víbora', car: 'agulha', color: 0x2f7d3a, skill: 0.95, aggression: 0.7 },
   { id: 'ferrugem', name: 'Ferrugem', car: 'sucateiro', color: 0x8a4b2a, skill: 0.92, aggression: 0.5 },
   { id: 'mamute', name: 'Dona Bigorna', car: 'mamute', color: 0x4c5a6e, skill: 0.9, aggression: 0.9 },
   { id: 'faisca', name: 'Faísca', car: 'rato', color: 0xc9a227, skill: 0.89, aggression: 0.6 },
-  { id: 'corvo', name: 'Corvo', car: 'sucateiro', color: 0x3a3340, skill: 0.86, aggression: 0.4 },
+  { id: 'onca', name: 'Onça', car: 'tatu', color: 0x8a6a2a, skill: 0.88, aggression: 0.75 },
+  { id: 'zumbi', name: 'Zumbi', car: 'marimbondo', color: 0x6b3f8a, skill: 0.87, aggression: 0.65 },
+  { id: 'corvo', name: 'Corvo', car: 'caldeira', color: 0x3a3340, skill: 0.86, aggression: 0.4 },
 ]
 
 export type UpgradeDef = { id: UpgradeId; name: string; blurb: string }
@@ -89,10 +115,10 @@ export const UPGRADES: UpgradeDef[] = [
 export const UPGRADE_COSTS = [90, 180, 320]
 export const MAX_UPGRADE = UPGRADE_COSTS.length
 
-/** Championship points by finishing position (1st..6th). DNF scores 0. */
-export const POINTS = [10, 6, 4, 3, 2, 1]
+/** Championship points by finishing position (1st..8th). DNF scores 0. */
+export const POINTS = [12, 8, 6, 5, 4, 3, 2, 1]
 /** Scrap paid by finishing position. DNF pays the last value. */
-export const PRIZE = [140, 95, 70, 50, 35, 25, 10]
+export const PRIZE = [160, 110, 80, 60, 45, 35, 25, 15]
 export const SCRAP_PICKUP = 12
 export const LAPS = 3
 

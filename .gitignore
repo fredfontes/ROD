@@ -24,3 +24,15 @@ shots/
 /assets/environments/sky/plataforma-panorama.png
 /assets/environments/sky/poco7-panorama.png
 /assets/environments/sky/refinaria-panorama.png
+# Assets restored from assets.lock.json
+/assets/concepts/cars/caldeira.png
+/assets/concepts/cars/cegonha.png
+/assets/concepts/cars/marimbondo.png
+/assets/concepts/cars/tatu.png
+/assets/share/favicon-orange.png
+/assets/share/og-orange.png
+# Assets restored from assets.lock.json
+/assets/models/cars/caldeira.glb
+/assets/models/cars/cegonha.glb
+/assets/models/cars/marimbondo.glb
+/assets/models/cars/tatu.glb

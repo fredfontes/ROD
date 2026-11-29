@@ -24,6 +24,34 @@
   },
   "bundles": {},
   "assets": {
+    "assets/concepts/cars/caldeira.png": {
+      "path": "/manus-storage/game/sha256/c383327d5fc654bd2fe1a6a165df4d7e28b4d25a828fc38cb29d28f44151e7cd.png",
+      "sha256": "sha256:c383327d5fc654bd2fe1a6a165df4d7e28b4d25a828fc38cb29d28f44151e7cd",
+      "size": 5750786,
+      "assetType": "image",
+      "groupId": "concepts"
+    },
+    "assets/concepts/cars/cegonha.png": {
+      "path": "/manus-storage/game/sha256/34f8a5a0b3dc01cfb2a88da33ee5c61460136ac143d90bda6e672de76d1b5163.png",
+      "sha256": "sha256:34f8a5a0b3dc01cfb2a88da33ee5c61460136ac143d90bda6e672de76d1b5163",
+      "size": 5952878,
+      "assetType": "image",
+      "groupId": "concepts"
+    },
+    "assets/concepts/cars/marimbondo.png": {
+      "path": "/manus-storage/game/sha256/e51ceb1760c271f6e3ae7d0eb7c7bf0551d1892c17ea6089c7e24d11e0605878.png",
+      "sha256": "sha256:e51ceb1760c271f6e3ae7d0eb7c7bf0551d1892c17ea6089c7e24d11e0605878",
+      "size": 5565545,
+      "assetType": "image",
+      "groupId": "concepts"
+    },
+    "assets/concepts/cars/tatu.png": {
+      "path": "/manus-storage/game/sha256/06e474049c111c6d883bdab0d42d885a94f8a9c78fadb08e5fcaf00f997221c5.png",
+      "sha256": "sha256:06e474049c111c6d883bdab0d42d885a94f8a9c78fadb08e5fcaf00f997221c5",
+      "size": 5183993,
+      "assetType": "image",
+      "groupId": "concepts"
+    },
     "assets/concepts/tracks/fundicao-industrial.png": {
       "path": "/manus-storage/game/sha256/49e5439210eeb0f0eae1c672a8c4416df13970a956a4cc52eb6b9ba024581207.png",
       "sha256": "sha256:49e5439210eeb0f0eae1c672a8c4416df13970a956a4cc52eb6b9ba024581207",
@@ -115,10 +143,31 @@
       "assetType": "model",
       "groupId": "models"
     },
+    "assets/models/cars/caldeira.glb": {
+      "path": "/manus-storage/game/sha256/06f70c5a5d817106d005431f6724f9fa4c5360eae89bb1a37aeb9f827004a1f9.glb",
+      "sha256": "sha256:06f70c5a5d817106d005431f6724f9fa4c5360eae89bb1a37aeb9f827004a1f9",
+      "size": 8846304,
+      "assetType": "model",
+      "groupId": "models"
+    },
+    "assets/models/cars/cegonha.glb": {
+      "path": "/manus-storage/game/sha256/501ace25df1ddaa7fa4a8892d4b1fcf3dbbc2ac8c6f0649b701be33b125d7b40.glb",
+      "sha256": "sha256:501ace25df1ddaa7fa4a8892d4b1fcf3dbbc2ac8c6f0649b701be33b125d7b40",
+      "size": 8458664,
+      "assetType": "model",
+      "groupId": "models"
+    },
     "assets/models/cars/mamute.glb": {
       "path": "/manus-storage/game/sha256/eabe678822ed36a5bac3b0131c98e4d3f9f1d8f5b3c62c33ba27a268a378f51a.glb",
       "sha256": "sha256:eabe678822ed36a5bac3b0131c98e4d3f9f1d8f5b3c62c33ba27a268a378f51a",
       "size": 4794576,
+      "assetType": "model",
+      "groupId": "models"
+    },
+    "assets/models/cars/marimbondo.glb": {
+      "path": "/manus-storage/game/sha256/7e9e11405aa77d833484baac886b9f8d4b40b08ae60b837f4b3b1cb3cdbc8d02.glb",
+      "sha256": "sha256:7e9e11405aa77d833484baac886b9f8d4b40b08ae60b837f4b3b1cb3cdbc8d02",
+      "size": 9507276,
       "assetType": "model",
       "groupId": "models"
     },
@@ -136,17 +185,38 @@
       "assetType": "model",
       "groupId": "models"
     },
-    "assets/share/favicon.png": {
+    "assets/models/cars/tatu.glb": {
+      "path": "/manus-storage/game/sha256/2a05a6a6b3e0f293a7ff8e247ed69ffb43e33f0836ed5b5b9a0a12d77d0e4fd4.glb",
+      "sha256": "sha256:2a05a6a6b3e0f293a7ff8e247ed69ffb43e33f0836ed5b5b9a0a12d77d0e4fd4",
+      "size": 10602924,
+      "assetType": "model",
+      "groupId": "models"
+    },
+    "assets/share/favicon-orange.png": {
       "path": "/manus-storage/game/sha256/6784711a94b45d1c01367c7974ad8b7b4a320a2709c8596a473cb1e4d3434840.png",
       "sha256": "sha256:6784711a94b45d1c01367c7974ad8b7b4a320a2709c8596a473cb1e4d3434840",
       "size": 295223,
       "assetType": "image",
       "groupId": "share"
     },
-    "assets/share/og.png": {
+    "assets/share/favicon.png": {
+      "path": "/manus-storage/game/sha256/bfe683b5e165f1717c2ad7862c70f4da7a5804720eadc36f49455989002b78b6.png",
+      "sha256": "sha256:bfe683b5e165f1717c2ad7862c70f4da7a5804720eadc36f49455989002b78b6",
+      "size": 193083,
+      "assetType": "image",
+      "groupId": "share"
+    },
+    "assets/share/og-orange.png": {
       "path": "/manus-storage/game/sha256/486ae854ac671ac7d66de894e9373510252b969687a512a53e4264b6f843d30e.png",
       "sha256": "sha256:486ae854ac671ac7d66de894e9373510252b969687a512a53e4264b6f843d30e",
       "size": 1491503,
+      "assetType": "image",
+      "groupId": "share"
+    },
+    "assets/share/og.png": {
+      "path": "/manus-storage/game/sha256/6a994cd69006a70f86fb39433bbb16aaa46c2cea5151d9cdb6e366e1a09c7d9a.png",
+      "sha256": "sha256:6a994cd69006a70f86fb39433bbb16aaa46c2cea5151d9cdb6e366e1a09c7d9a",
+      "size": 1498903,
       "assetType": "image",
       "groupId": "share"
     }

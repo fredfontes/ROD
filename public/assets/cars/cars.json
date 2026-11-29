@@ -2,5 +2,9 @@
   "sucateiro": { "url": "assets/cars/sucateiro.glb", "rotationY": -1.5708 },
   "rato": { "url": "assets/cars/rato.glb", "rotationY": -1.5708 },
   "mamute": { "url": "assets/cars/mamute.glb", "rotationY": -1.5708 },
-  "agulha": { "url": "assets/cars/agulha.glb", "rotationY": -1.5708 }
+  "agulha": { "url": "assets/cars/agulha.glb", "rotationY": -1.5708 },
+  "tatu": { "url": "assets/cars/tatu.glb", "rotationY": 0 },
+  "marimbondo": { "url": "assets/cars/marimbondo.glb", "rotationY": 3.1416 },
+  "cegonha": { "url": "assets/cars/cegonha.glb", "rotationY": -1.5708 },
+  "caldeira": { "url": "assets/cars/caldeira.glb", "rotationY": -1.5708 }
 }

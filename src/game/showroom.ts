@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { buildCar, type CarModel } from './carView'
+import { buildCar, TAILLIGHTS_ENABLED, type CarModel } from './carView'
 import { carById, type CarId } from './data'
 import type { Library } from './library'
 
@@ -12,6 +12,7 @@ export class Showroom {
   private spin = 0
   private idle = 10
   private dragging = false
+  private zoom = 1
   constructor(private readonly lib: Library) {
     this.scene.background = new THREE.Color(0x140e18)
     this.scene.fog = new THREE.Fog(0x140e18, 14, 40)
@@ -61,9 +62,11 @@ export class Showroom {
     if (this.model) this.scene.remove(this.model.root)
     const def = carById(id)
     this.model = buildCar(def, color ?? def.style.color, this.lib, this.lib.carModels.get(id), this.lib.carManifest[id])
+    // Longer machines (the Cegonha truck) need the camera further back to fit the turntable.
+    this.zoom = Math.min(1.5, Math.max(1, def.style.length / 4.4))
     // The turntable is lit for the body shape; the race headlight would only blow out the shot.
     this.model.headlight.intensity = 0
-    this.model.taillights.emissiveIntensity = 0.3
+    if (TAILLIGHTS_ENABLED) this.model.taillights.emissiveIntensity = 0.3
     this.scene.add(this.model.root)
   }
   /** Mouse/touch drag on the canvas rotates the car; the turntable resumes after a short pause. */
@@ -92,7 +95,8 @@ export class Showroom {
     // On wide screens the car sits right of the menu panel; on portrait it sits above it.
     const tx = wide ? -1.6 : 0
     const ty = wide ? 0.7 : -0.6
-    this.camera.position.set(6.4 + tx * 0.7, 2.6 - ty * 0.3, 6.4 - tx * 0.7)
+    const r = 6.4 * this.zoom
+    this.camera.position.set(r + tx * 0.7, 2.6 + (this.zoom - 1) * 1.7 - ty * 0.3, r - tx * 0.7)
     this.camera.lookAt(tx * 0.7, ty, -tx * 0.7)
     this.camera.fov = wide ? 40 : 52
     this.camera.updateProjectionMatrix()

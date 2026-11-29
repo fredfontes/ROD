@@ -144,19 +144,23 @@ export class App {
   private setups(player: CarId | null, round: number, free: boolean): DriverSetup[] {
     const lvl = free ? 1 : Math.min(3, Math.floor(round * 0.9))
     const up: Upgrades = { motor: lvl, blindagem: lvl, pneus: lvl, nitro: lvl }
-    const list: DriverSetup[] = RIVALS.map(r => ({
-      id: r.id, name: r.name, carId: r.car, stats: effectiveStats(r.car, up), color: r.color, isPlayer: false,
-      skill: free ? r.skill : rivalSkill(r.skill, round), aggression: r.aggression,
-    }))
-    if (player) {
-      list.push({
-        id: PLAYER_ID, name: 'Você', carId: player, stats: effectiveStats(player, this.save.data.upgrades[player]),
-        color: carById(player).style.color, isPlayer: true, skill: 0.95, aggression: 0.5,
-      })
-    } else {
-      const c = CARS[Math.floor(Math.random() * CARS.length)]
-      list.push({ id: PLAYER_ID, name: 'Sucateiro X', carId: c.id, stats: effectiveStats(c.id), color: c.style.color, isPlayer: true, skill: 0.9, aggression: 0.5 })
-    }
+    const playerCar: CarId = player ?? CARS[Math.floor(Math.random() * CARS.length)].id
+    // Eight seats, eight cars: the player keeps their pick and any rival whose own car is
+    // already taken gets the first free machine instead, so the grid never repeats a car.
+    const taken = new Set<CarId>([playerCar])
+    const list: DriverSetup[] = RIVALS.map(r => {
+      const carId = taken.has(r.car) ? (CARS.find(c => !taken.has(c.id))?.id ?? r.car) : r.car
+      taken.add(carId)
+      return {
+        id: r.id, name: r.name, carId, stats: effectiveStats(carId, up), color: r.color, isPlayer: false,
+        skill: free ? r.skill : rivalSkill(r.skill, round), aggression: r.aggression,
+      }
+    })
+    list.push({
+      id: PLAYER_ID, name: player ? 'Você' : 'Sucateiro X', carId: playerCar,
+      stats: effectiveStats(playerCar, player ? this.save.data.upgrades[playerCar] : undefined),
+      color: carById(playerCar).style.color, isPlayer: true, skill: player ? 0.95 : 0.9, aggression: 0.5,
+    })
     return list
   }
 
@@ -328,7 +332,7 @@ export class App {
           <h2>O último assento</h2>
           <p>O planeta minerador <b>Kessler-9</b> caiu quando um vírus escapou do fundo do Poço 7. A evacuação levou quase todos.</p>
           <p>Restou uma nave de resgate com <b>um único assento livre</b>. Os sobreviventes transformaram sucata em máquinas de corrida e marcaram um campeonato mortal nas pistas abandonadas.</p>
-          <p>Quatro etapas. Seis pilotos. Quem somar mais pontos embarca. O resto fica para trás.</p>
+          <p>Quatro etapas. Oito pilotos, oito máquinas diferentes. Quem somar mais pontos embarca. O resto fica para trás.</p>
           <div class="row"><button class="btn primary" data-act="intro-ok">Entendido</button></div>
         </div>`
         this.backAction = () => this.act('intro-ok')
@@ -352,7 +356,7 @@ export class App {
         if (!ch || !ch.active || ch.finished) {
           html = `<div class="card">
             <h2>Campeonato pela vaga de resgate</h2>
-            <p>Quatro etapas em pistas abandonadas. Pontos por etapa: 10, 6, 4, 3, 2, 1. Veículo destruído não pontua.</p>
+            <p>Quatro etapas em pistas abandonadas. Pontos por etapa: 12, 8, 6, 5, 4, 3, 2, 1. Veículo destruído não pontua.</p>
             <p>Os rivais ficam mais rápidos a cada etapa. Gaste a sucata ganha na garagem entre as corridas.</p>
             <p class="muted">Carro atual: <b>${carById(d.car).name}</b></p>
             <div class="row"><button class="btn primary" data-act="champ-new">Começar</button><button class="btn" data-act="cars">Trocar carro</button><button class="btn ghost" data-act="title">Voltar</button></div>

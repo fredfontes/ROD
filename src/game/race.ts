@@ -3,7 +3,7 @@ import type { Audio } from '../engine/audio'
 import type { Input } from '../engine/input'
 import type { CarInput } from './car'
 import type { Car } from './car'
-import { buildCar, type CarModel } from './carView'
+import { buildCar, TAILLIGHTS_ENABLED, type CarModel } from './carView'
 import { carById, type TrackDef } from './data'
 import { Fx } from './fx'
 import type { Library } from './library'
@@ -232,7 +232,7 @@ export class Race {
       v.m.body.rotation.z = -c.roll
       for (const w of v.m.wheels) w.rotation.x += (c.forwardSpeed / v.m.wheelRadius) * frameDt
       for (const s of v.m.steer) s.rotation.y = c.steerVis
-      v.m.taillights.emissiveIntensity = c.braking > 0.08 ? 4.2 : 0.7
+      if (TAILLIGHTS_ENABLED) v.m.taillights.emissiveIntensity = c.braking > 0.08 ? 4.2 : 0.7
       if (c.destroyed && !v.wreck) {
         v.wreck = true
         v.m.root.traverse(o => {

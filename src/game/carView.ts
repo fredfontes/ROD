@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { CarDef } from './data'
+import type { CarDef, CarId } from './data'
 import type { Library } from './library'
 import { splitWheels } from './wheelSplit'
 
@@ -23,6 +23,9 @@ export type CarModel = {
 
 const darkRubber = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.95 })
 
+/** Rear lamps are parked for now: the tail light glow is off until the next lighting pass. */
+export const TAILLIGHTS_ENABLED = false
+
 export function buildCar(def: CarDef, color: number, lib: Library, override?: THREE.Group, manifest?: { rotationY?: number; length?: number; yOffset?: number }): CarModel {
   const st = def.style
   const root = new THREE.Group()
@@ -41,7 +44,7 @@ export function buildCar(def: CarDef, color: number, lib: Library, override?: TH
       }
     })
     body.add(model)
-    const lamps = fitLamps(root, body)
+    const lamps = fitLamps(root, body, def.id)
     const rig = rigWheels(root, body, model)
     return { root, body, wheels: rig?.wheels ?? [], steer: rig?.steer ?? [], exhausts: [new THREE.Vector3(0.4, 0.5, -st.length / 2), new THREE.Vector3(-0.4, 0.5, -st.length / 2)], wheelRadius: rig?.radius ?? st.wheel, paint: [], brake, taillights: lamps.taillights, headlight: lamps.headlight, custom: true }
   }
@@ -166,17 +169,19 @@ export function buildCar(def: CarDef, color: number, lib: Library, override?: TH
     wheels.push(w)
     if (sz > 0) steer.push(pivot)
   }
-  const lamps = fitLamps(root, body, lightMat, tailMat)
+  const lamps = fitLamps(root, body, def.id, lightMat, tailMat)
   return { root, body, wheels, steer, exhausts, wheelRadius: wr, paint: [paint, paint2], brake, taillights: lamps.taillights, headlight: lamps.headlight, custom: false }
 }
 
 /**
- * Lamps follow each car's real silhouette: the front pair sits on the nose corners, the rear pair on
- * the tail corners, both taken from the body bounding box so every GLB keeps its own lamp layout.
+ * Lamps follow each car's real silhouette, taken from the body bounding box. Most cars keep a pair on
+ * the nose corners; the Rato carries its lights on the roll cage top (trail-light bar) and the Agulha
+ * has a single low lamp on the tip of its nose.
  */
 function fitLamps(
   root: THREE.Group,
   body: THREE.Group,
+  id?: CarId,
   frontMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffead5, emissiveIntensity: 3.2, roughness: 0.22 }),
   rearMat = new THREE.MeshStandardMaterial({ color: 0x8f1825, emissive: 0xff243c, emissiveIntensity: 0.75, roughness: 0.42 }),
 ): { headlight: THREE.SpotLight; taillights: THREE.MeshStandardMaterial } {
@@ -188,19 +193,63 @@ function fitLamps(
   const lampH = Math.max(0.1, size.y * 0.09)
   const zFront = box.max.z - size.z * 0.02
   const zRear = box.min.z + size.z * 0.02
-  for (const sx of [-1, 1]) {
-    const front = new THREE.Mesh(new THREE.BoxGeometry(lampW, lampH, 0.07), frontMat)
-    front.position.set(sx * size.x * 0.31, y, zFront)
-    front.castShadow = false
-    body.add(front)
-    const rear = new THREE.Mesh(new THREE.BoxGeometry(lampW * 1.1, lampH, 0.07), rearMat)
-    rear.position.set(sx * size.x * 0.32, y * 0.94, zRear)
-    rear.castShadow = false
-    body.add(rear)
+  const roofY = box.max.y - size.y * 0.06
+  const noseY = box.min.y + size.y * 0.16
+  let beamY = y + 0.1
+  let beamZ = zFront
+  if (id === 'rato') {
+    // Trail-light bar across the top of the cage: a row of small lamps following the roof line.
+    const count = 4
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1) - 0.5
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(lampW * 0.62, lampH * 0.85, 0.09), frontMat)
+      lamp.position.set(t * size.x * 0.72, roofY, zFront - size.z * 0.06)
+      lamp.castShadow = false
+      body.add(lamp)
+    }
+    beamY = roofY
+    beamZ = zFront - size.z * 0.04
+  } else if (id === 'agulha') {
+    // A single low lamp on the very tip of the nose, like a rocket's landing light.
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(lampW * 0.9, lampH * 0.9, 0.1), frontMat)
+    lamp.position.set(0, noseY, zFront + size.z * 0.01)
+    lamp.castShadow = false
+    body.add(lamp)
+    beamY = noseY
+    beamZ = zFront + size.z * 0.02
+  } else if (id === 'tatu') {
+    // The plow sticks far ahead of the hull: keep the pair on the front plate, behind the blade.
+    const plateY = box.min.y + size.y * 0.5
+    for (const sx of [-1, 1]) {
+      const front = new THREE.Mesh(new THREE.BoxGeometry(lampW * 0.8, lampH * 0.9, 0.07), frontMat)
+      front.position.set(sx * size.x * 0.3, plateY, zFront - size.z * 0.13)
+      front.castShadow = false
+      body.add(front)
+    }
+    beamY = plateY
+    beamZ = zFront - size.z * 0.12
+  } else {
+    for (const sx of [-1, 1]) {
+      const front = new THREE.Mesh(new THREE.BoxGeometry(lampW, lampH, 0.07), frontMat)
+      front.position.set(sx * size.x * 0.31, y, zFront)
+      front.castShadow = false
+      body.add(front)
+    }
+  }
+  if (TAILLIGHTS_ENABLED) {
+    for (const sx of [-1, 1]) {
+      const rear = new THREE.Mesh(new THREE.BoxGeometry(lampW * 1.1, lampH, 0.07), rearMat)
+      rear.position.set(sx * size.x * 0.32, y * 0.94, zRear)
+      rear.castShadow = false
+      body.add(rear)
+    }
+  } else {
+    rearMat.emissiveIntensity = 0
+    rearMat.color.setHex(0x2a1418)
   }
   const headlight = new THREE.SpotLight(0xffead5, 140, 80, Math.PI / 5, 0.45, 1.1)
-  headlight.position.set(0, y + 0.1, zFront)
-  headlight.target.position.set(0, y - 1.6, zFront + 26)
+  headlight.position.set(0, beamY, beamZ)
+  headlight.target.position.set(0, beamY - 1.6, beamZ + 26)
   root.add(headlight, headlight.target)
   return { headlight, taillights: rearMat }
 }
