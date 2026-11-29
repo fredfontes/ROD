@@ -1,8 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Oxanium:wght@500;600;700;800&family=Rajdhani:wght@400;500;600;700&display=swap');
 
 :root {
-  --bg: #16100c;
-  --panel: rgba(24, 18, 13, 0.88);
+  --bg: #140e18;
+  --panel: rgba(27, 18, 31, 0.9);
   --line: #74416f;
   --text: #f5edf7;
   --muted: #bcaec2;
@@ -30,7 +30,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 .screen > * { pointer-events: auto; }
 .screen.s-race { display: none; }
 #ui[data-screen='title'] .screen, #ui[data-screen='champ'] .screen, #ui[data-screen='free'] .screen, #ui[data-screen='story'] .screen, #ui[data-screen='settings'] .screen, #ui[data-screen='credits'] .screen, #ui[data-screen='pause'] .screen, #ui[data-screen='results'] .screen, #ui[data-screen='final'] .screen {
-  background: radial-gradient(ellipse at center, rgba(10, 7, 5, 0.25), rgba(10, 7, 5, 0.75));
+  background: radial-gradient(ellipse at center, rgba(10, 6, 14, 0.25), rgba(10, 6, 14, 0.75));
 }
 .screen.s-cars, .screen.s-garage { justify-content: flex-start; }
 
@@ -41,7 +41,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 .card.side { width: min(440px, 100%); }
 .card h2 { margin: 0 0 10px; font-size: clamp(22px, 3.4vw, 32px); font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
 .card h3 { margin: 0 0 8px; font-size: 16px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; }
-.card p { margin: 0 0 12px; line-height: 1.5; color: #e6d8c0; }
+.card p { margin: 0 0 12px; line-height: 1.5; color: #e6dcea; }
 .muted { color: var(--muted) !important; font-size: 14px; }
 .eyebrow { color: var(--accent); font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 4px; }
 .sub { color: var(--muted); margin: -4px 0 10px; font-size: 15px; }
@@ -86,14 +86,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 .up { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--rust); padding: 8px 10px; }
 .up small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .pips { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
-.pips i { width: 14px; height: 6px; background: #3a2c20; display: block; }
+.pips i { width: 14px; height: 6px; background: #37263f; display: block; }
 .pips i.on { background: var(--accent); }
 .glb { margin-top: 12px; padding: 10px; border: 1px dashed var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .glb small { display: block; color: var(--muted); font-size: 12px; }
 
 .tbl { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0 10px; }
 .tbl th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; padding: 6px; border-bottom: 1px solid var(--line); }
-.tbl td { padding: 7px 6px; border-bottom: 1px solid #2c221a; }
+.tbl td { padding: 7px 6px; border-bottom: 1px solid #2a1d33; }
 .tbl tr.me td { background: rgba(203, 54, 221, 0.2); color: #fff; }
 .sw { display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: middle; }
 .earn { margin-top: 6px; }
@@ -107,14 +107,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 input[type='range'] { width: 100%; accent-color: var(--accent); height: 30px; }
 input[type='range']:focus-visible { outline: 2px solid var(--accent); }
 .label { margin: 14px 0 0; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; }
-.toggle { font: inherit; width: 100%; display: flex; justify-content: space-between; align-items: center; background: none; border: none; border-bottom: 1px solid #2c221a; color: var(--text); padding: 12px 0; min-height: 46px; cursor: pointer; font-size: 15px; }
-.toggle i { width: 44px; height: 22px; background: #3a2c20; position: relative; display: block; }
+.toggle { font: inherit; width: 100%; display: flex; justify-content: space-between; align-items: center; background: none; border: none; border-bottom: 1px solid #2a1d33; color: var(--text); padding: 12px 0; min-height: 46px; cursor: pointer; font-size: 15px; }
+.toggle i { width: 44px; height: 22px; background: #37263f; position: relative; display: block; }
 .toggle i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: var(--muted); transition: transform 0.15s; }
 .toggle.on i { background: linear-gradient(90deg, var(--accent), var(--violet)); }
 .toggle.on i::after { transform: translateX(22px); background: #fff; }
 .toggle:focus-visible { outline: 2px solid var(--accent); }
 .keys { margin-top: 14px; font-size: 13px; line-height: 1.6; color: var(--muted); }
-.credits { padding-left: 18px; line-height: 1.6; color: #e6d8c0; font-size: 14px; }
+.credits { padding-left: 18px; line-height: 1.6; color: #e6dcea; font-size: 14px; }
 
 /* ─── HUD ───────────────────────────────────────────────── */
 .hud { position: absolute; inset: 0; pointer-events: none; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8); }
