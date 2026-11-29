@@ -3,7 +3,7 @@
  * Everything here is plain data so rules/tests can import it without three.js.
  */
 
-export type CarId = 'sucateiro' | 'rato' | 'mamute' | 'agulha' | 'tatu' | 'marimbondo' | 'cegonha' | 'caldeira'
+export type CarId = 'sucateiro' | 'rato' | 'mamute' | 'agulha' | 'tatu' | 'marimbondo' | 'cegonha' | 'caldeira' | 'carrasco'
 export type UpgradeId = 'motor' | 'blindagem' | 'pneus' | 'nitro'
 
 export type CarStats = {
@@ -84,16 +84,22 @@ export const CARS: CarDef[] = [
     stats: { maxSpeed: 60, accel: 26, grip: 6.7, steer: 1.95, damageTaken: 1.1, mass: 1.25, nitro: 1.16 },
     style: { length: 4.6, width: 2.05, height: 1.8, color: 0x7a4a2c, accent: 0x2b2b2b, cabin: 'high', spoiler: false, plates: 3, wheel: 0.48 },
   },
+  {
+    id: 'carrasco', name: 'Carrasco', blurb: 'O último pesadelo da pista. Blindagem, motor e nitro no limite.',
+    stats: { maxSpeed: 72, accel: 32, grip: 8.8, steer: 2.5, damageTaken: 0.5, mass: 1.8, nitro: 1.28 },
+    style: { length: 5.3, width: 2.35, height: 1.35, color: 0x29262b, accent: 0xe52bd6, cabin: 'low', spoiler: true, plates: 5, wheel: 0.56 },
+  },
 ]
 
+export const isCarUnlocked = (id: CarId, championsWon: number): boolean => id !== 'carrasco' || championsWon > 0
+export const selectableCars = (championsWon: number): CarDef[] => CARS.filter(car => isCarUnlocked(car.id, championsWon))
 export const carById = (id: string): CarDef => CARS.find(c => c.id === id) ?? CARS[0]
 
 export type RivalDef = { id: string; name: string; car: CarId; color: number; skill: number; aggression: number }
 
 /**
- * Seven rival survivors. `skill` scales their target speed (0..1), `aggression` their line choice.
- * The grid has eight seats: the player takes one car and every rival gets a different one
- * (see `setups()` in app.ts, which hands the leftover car to whoever clashes).
+ * Eight rival survivors. Carrasco is the elite championship rival and does not appear in free play.
+ * The championship grid has nine seats; the player takes one car and each rival gets a unique one.
  */
 export const RIVALS: RivalDef[] = [
   { id: 'vibora', name: 'Víbora', car: 'agulha', color: 0x2f7d3a, skill: 0.95, aggression: 0.7 },
@@ -103,6 +109,7 @@ export const RIVALS: RivalDef[] = [
   { id: 'onca', name: 'Onça', car: 'tatu', color: 0x8a6a2a, skill: 0.88, aggression: 0.75 },
   { id: 'zumbi', name: 'Zumbi', car: 'marimbondo', color: 0x6b3f8a, skill: 0.87, aggression: 0.65 },
   { id: 'corvo', name: 'Corvo', car: 'caldeira', color: 0x3a3340, skill: 0.86, aggression: 0.4 },
+  { id: 'carrasco', name: 'Carrasco', car: 'carrasco', color: 0x29262b, skill: 1, aggression: 1 },
 ]
 
 export type UpgradeDef = { id: UpgradeId; name: string; blurb: string }

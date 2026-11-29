@@ -12,6 +12,9 @@ export type SaveData = {
   sfxVolume: number
   muted: boolean
   quality: Quality
+  /** Post-render canvas filters, 100 = neutral, stored as percentages. */
+  brightness: number
+  contrast: number
   reducedMotion: boolean
   autoThrottle: boolean
   /** Camera rig (0 chase, 1 far chase, 2 hood) kept between races. */
@@ -31,7 +34,7 @@ export const SAVE_KEY = 'rod.save'
 
 export function defaultSave(): SaveData {
   return {
-    version: 2, musicVolume: 0.6, sfxVolume: 0.85, muted: false, quality: 'high', reducedMotion: false, autoThrottle: true,
+    version: 2, musicVolume: 0.6, sfxVolume: 0.85, muted: false, quality: 'high', brightness: 100, contrast: 100, reducedMotion: false, autoThrottle: true,
     camMode: 0, car: 'sucateiro', scrap: 0,
     upgrades: Object.fromEntries(CARS.map(c => [c.id, noUpgrades()])) as Record<CarId, Upgrades>,
     championship: null, bestRace: {}, bestLap: {}, championsWon: 0, seenIntro: false,
@@ -85,22 +88,25 @@ export function parseSave(raw: string | null): SaveData {
   }
   if (d.version !== 2) return base
   const ups = d.upgrades as Record<string, unknown> | undefined
+  const championsWon = Math.round(num(d.championsWon, 0, 9999, 0))
   return {
     version: 2,
     musicVolume: num(d.musicVolume, 0, 1, base.musicVolume),
     sfxVolume: num(d.sfxVolume, 0, 1, base.sfxVolume),
     muted: d.muted === true,
     quality: d.quality === 'low' || d.quality === 'medium' || d.quality === 'high' ? d.quality : base.quality,
+    brightness: Math.round(num(d.brightness, 50, 150, base.brightness)),
+    contrast: Math.round(num(d.contrast, 50, 150, base.contrast)),
     reducedMotion: d.reducedMotion === true,
     autoThrottle: d.autoThrottle !== false,
     camMode: Math.round(num(d.camMode, 0, 2, 0)),
-    car: isCar(d.car) ? d.car : base.car,
+    car: isCar(d.car) && (d.car !== 'carrasco' || championsWon > 0) ? d.car : base.car,
     scrap: Math.round(num(d.scrap, 0, 999999, 0)),
     upgrades: Object.fromEntries(CARS.map(c => [c.id, parseUpgrades(ups?.[c.id])])) as Record<CarId, Upgrades>,
     championship: parseChampionship(d.championship),
     bestRace: parseTimes(d.bestRace),
     bestLap: parseTimes(d.bestLap),
-    championsWon: Math.round(num(d.championsWon, 0, 9999, 0)),
+    championsWon,
     seenIntro: d.seenIntro === true,
   }
 }

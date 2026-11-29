@@ -30,8 +30,8 @@ export type ModelName = keyof typeof MODELS
 
 export type TexSet = { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture }
 
-/** Optional player-supplied car models: public/assets/cars/cars.json. */
-export type CarManifest = Record<string, { url: string; rotationY?: number; length?: number; yOffset?: number }>
+/** Built-in and optional player-supplied car models: public/assets/cars/cars.json. */
+export type CarManifest = Record<string, { url: string; fallbackUrl?: string; rotationY?: number; length?: number; yOffset?: number }>
 
 export class Library {
   readonly tex = new Map<TexName, TexSet>()
@@ -82,7 +82,8 @@ export class Library {
       // Custom car GLBs listed in the manifest load in the background; failures fall back.
       for (const [id, entry] of Object.entries(this.carManifest)) {
         if (!entry?.url) continue
-        this.loader.loadAsync(entry.url).then(g => this.carModels.set(id, g.scene)).catch(e => console.warn(`car model ${id} failed, using fallback`, e))
+        const url = window.location.hostname.endsWith('github.io') && entry.fallbackUrl ? entry.fallbackUrl : entry.url
+        this.loader.loadAsync(url).then(g => this.carModels.set(id, g.scene)).catch(e => console.warn(`car model ${id} failed, using fallback`, e))
       }
     })()
     await Promise.all([...texJobs, ...modelJobs, manifestJob])

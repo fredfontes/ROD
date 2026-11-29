@@ -31,6 +31,13 @@
       "assetType": "image",
       "groupId": "concepts"
     },
+    "assets/concepts/cars/carrasco.png": {
+      "path": "/manus-storage/game/sha256/598c5844a1a70ff924417c41509b4112610478b7cd3ae8ee820201daf1a482c2.png",
+      "sha256": "sha256:598c5844a1a70ff924417c41509b4112610478b7cd3ae8ee820201daf1a482c2",
+      "size": 5721228,
+      "assetType": "image",
+      "groupId": "concepts"
+    },
     "assets/concepts/cars/cegonha.png": {
       "path": "/manus-storage/game/sha256/34f8a5a0b3dc01cfb2a88da33ee5c61460136ac143d90bda6e672de76d1b5163.png",
       "sha256": "sha256:34f8a5a0b3dc01cfb2a88da33ee5c61460136ac143d90bda6e672de76d1b5163",
@@ -154,6 +161,13 @@
       "path": "/manus-storage/game/sha256/06f70c5a5d817106d005431f6724f9fa4c5360eae89bb1a37aeb9f827004a1f9.glb",
       "sha256": "sha256:06f70c5a5d817106d005431f6724f9fa4c5360eae89bb1a37aeb9f827004a1f9",
       "size": 8846304,
+      "assetType": "model",
+      "groupId": "models"
+    },
+    "assets/models/cars/carrasco.glb": {
+      "path": "/manus-storage/game/sha256/cc09434fc18c8274e066ac5f32eff62b64cb1773b8de4722d8a50ee2572cc944.glb",
+      "sha256": "sha256:cc09434fc18c8274e066ac5f32eff62b64cb1773b8de4722d8a50ee2572cc944",
+      "size": 3900176,
       "assetType": "model",
       "groupId": "models"
     },

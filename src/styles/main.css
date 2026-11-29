@@ -240,10 +240,19 @@ input[type='range']:focus-visible { outline: 2px solid var(--accent); }
 }
 
 /* Free-play preview track changes fade through black while the live race scene is swapped. */
-.scene-curtain { position: absolute; inset: 0; z-index: 5; background: #050308; opacity: 0; pointer-events: none; transition: opacity 210ms ease; }
-.scene-curtain.active { opacity: 1; }
+#game { transition: opacity 210ms ease; }
+#game.scene-fade { opacity: 0; }
 .garage-carousel { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; align-items: center; gap: 12px; margin: 6px 0 14px; }
 .garage-carousel strong { text-align: center; color: var(--text); font-family: 'Oxanium', 'Rajdhani', sans-serif; font-size: clamp(19px, 3vw, 27px); letter-spacing: .035em; }
 .carousel-arrow { min-width: 48px; min-height: 46px; border: 1px solid var(--line); color: #fff; background: linear-gradient(120deg, #3c2143, #29203f); cursor: pointer; font-size: 20px; touch-action: manipulation; }
 .carousel-arrow:hover, .carousel-arrow:focus-visible { border-color: var(--accent); box-shadow: 0 0 12px rgba(180,58,255,.3); outline: none; }
 @media (max-width: 760px) { .garage-carousel { grid-template-columns: 56px minmax(0, 1fr) 56px; gap: 8px; } .carousel-arrow { min-width: 52px; min-height: 52px; } }
+
+.selected-car-control { display: flex; flex-direction: row-reverse; align-items: stretch; gap: 10px; width: fit-content; max-width: 100%; margin: -4px 0 14px; }
+.selected-car { display: flex; align-items: baseline; gap: 12px; width: fit-content; max-width: 100%; padding: 8px 13px; border: 1px solid var(--accent); border-left: 4px solid var(--violet); background: linear-gradient(100deg, rgba(80, 26, 77, .88), rgba(42, 28, 67, .9)); box-shadow: inset 0 0 14px rgba(255, 43, 214, .09); }
+.icon-button { flex: 0 0 48px; width: 48px; min-height: 48px; padding: 11px; display: inline-flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(120deg, #3c2143, #29203f); border: 1px solid var(--accent); cursor: pointer; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); touch-action: manipulation; }
+.icon-button svg { width: 24px; height: 24px; fill: currentColor; }
+.icon-button:hover, .icon-button:focus-visible { outline: none; border-color: #fff; background: linear-gradient(120deg, rgba(255,43,214,.5), rgba(135,59,255,.5)); box-shadow: 0 0 14px rgba(180,58,255,.36); }
+.selected-car span { color: #e4d3e9; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+.selected-car strong { color: #fff; font-family: 'Oxanium', 'Rajdhani', sans-serif; font-size: 20px; }
+@media (max-width: 600px) { .selected-car-control { gap: 8px; } .selected-car { flex-wrap: wrap; align-content: center; gap: 3px 10px; } }

@@ -46,3 +46,6 @@ shots/
 /assets/models/wreck_crane.glb
 # Assets restored from assets.lock.json
 /assets/models/ladle_vessel.glb
+# Assets restored from assets.lock.json
+/assets/concepts/cars/carrasco.png
+/assets/models/cars/carrasco.glb

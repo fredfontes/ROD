@@ -47,6 +47,12 @@ const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png`, timeo
 
 try {
   await waitForServer()
+  const carManifest = await (await fetch(new URL('assets/cars/cars.json', url))).json()
+  if (carManifest.carrasco?.url !== '/manus-storage/game/sha256/cc09434fc18c8274e066ac5f32eff62b64cb1773b8de4722d8a50ee2572cc944.glb') throw new Error('Carrasco stable asset URL missing from car manifest')
+  if (carManifest.carrasco?.fallbackUrl !== 'assets/cars/carrasco.glb') throw new Error('Carrasco GitHub Pages fallback missing from car manifest')
+  const fallback = await fetch(new URL(carManifest.carrasco.fallbackUrl, url))
+  if (!fallback.ok || Number(fallback.headers.get('content-length') ?? 0) < 100_000) throw new Error('Carrasco GLB fallback is missing or empty')
+  await fallback.body?.cancel()
   browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
   const errors = []
   // ── desktop ──

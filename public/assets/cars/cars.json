@@ -6,5 +6,6 @@
   "tatu": { "url": "assets/cars/tatu.glb", "rotationY": 0 },
   "marimbondo": { "url": "assets/cars/marimbondo.glb", "rotationY": 3.1416 },
   "cegonha": { "url": "assets/cars/cegonha.glb", "rotationY": -1.5708 },
-  "caldeira": { "url": "assets/cars/caldeira.glb", "rotationY": -1.5708 }
+  "caldeira": { "url": "assets/cars/caldeira.glb", "rotationY": -1.5708 },
+  "carrasco": { "url": "/manus-storage/game/sha256/cc09434fc18c8274e066ac5f32eff62b64cb1773b8de4722d8a50ee2572cc944.glb", "fallbackUrl": "assets/cars/carrasco.glb", "rotationY": 0 }
 }

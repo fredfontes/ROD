@@ -3,9 +3,10 @@ import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
 import { Renderer } from './engine/renderer'
 import { SaveStore, type Quality } from './engine/save'
-import { CARS, LAPS, RIVALS, SCRAP_PICKUP, TRACKS, UPGRADES, carById, trackById, type CarId, type TrackDef } from './game/data'
+import { LAPS, RIVALS, SCRAP_PICKUP, TRACKS, UPGRADES, carById, selectableCars, trackById, type CarId, type TrackDef } from './game/data'
 import type { Library } from './game/library'
 import { Race } from './game/race'
+import { assignRivalCars } from './game/roster'
 import {
   PLAYER_ID, applyRace, effectiveStats, formatTime, newChampionship, pointsFor, prizeFor, rivalSkill, standings, upgradeCost,
   type Upgrades,
@@ -69,7 +70,6 @@ export class App {
   private lastEarned = 0
   private moveLatch = { x: 0, y: 0 }
   private garageCar: CarId
-  private sceneCurtain: HTMLDivElement
   private transitionToken = 0
   /** Which screen opened the garage: the championship locks the car, free play does not. */
   private garageFrom: 'champ' | 'free' | 'title' = 'free'
@@ -79,19 +79,17 @@ export class App {
   private pauseReturn: Screen = 'race'
   /** Shown when a standalone PWA refuses `window.close()`: the player still needs a way out. */
   private quitHint = false
+  private carrascoUnlockedNotice = false
   /** Installed app (standalone) can offer a real "exit" entry, which a browser tab cannot. */
   private readonly standalone =
     matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true
 
   constructor(canvas: HTMLCanvasElement, readonly lib: Library, readonly audio: Audio) {
-    this.renderer = new Renderer(canvas, this.save.data.quality)
+    this.renderer = new Renderer(canvas, this.save.data.quality, this.save.data.brightness, this.save.data.contrast)
     this.ui = document.getElementById('ui')!
     this.panel = document.createElement('div')
     this.panel.className = 'screen'
-    this.sceneCurtain = document.createElement('div')
-    this.sceneCurtain.className = 'scene-curtain'
-    this.sceneCurtain.setAttribute('aria-hidden', 'true')
-    this.ui.append(this.hud.el, this.panel, this.sceneCurtain)
+    this.ui.append(this.hud.el, this.panel)
     this.touch = new TouchControls(this.input, () => this.save.data.autoThrottle)
     this.ui.append(this.touch.el)
     this.showroom = new Showroom(lib)
@@ -167,18 +165,13 @@ export class App {
   private setups(player: CarId | null, round: number, free: boolean): DriverSetup[] {
     const lvl = free ? 1 : Math.min(3, Math.floor(round * 0.9))
     const up: Upgrades = { motor: lvl, blindagem: lvl, pneus: lvl, nitro: lvl }
-    const playerCar: CarId = player ?? CARS[Math.floor(Math.random() * CARS.length)].id
-    // Eight seats, eight cars: the player keeps their pick and any rival whose own car is
-    // already taken gets the first free machine instead, so the grid never repeats a car.
-    const taken = new Set<CarId>([playerCar])
-    const list: DriverSetup[] = RIVALS.map(r => {
-      const carId = taken.has(r.car) ? (CARS.find(c => !taken.has(c.id))?.id ?? r.car) : r.car
-      taken.add(carId)
-      return {
-        id: r.id, name: r.name, carId, stats: effectiveStats(carId, up), color: r.color, isPlayer: false,
-        skill: free ? r.skill : rivalSkill(r.skill, round), aggression: r.aggression,
-      }
-    })
+    const available = selectableCars(this.save.data.championsWon)
+    const playerCar: CarId = player ?? available[Math.floor(Math.random() * available.length)].id
+    const assignments = assignRivalCars(playerCar, free)
+    const list: DriverSetup[] = assignments.map(({ rival: r, carId }) => ({
+      id: r.id, name: r.name, carId, stats: effectiveStats(carId, up), color: r.color, isPlayer: false,
+      skill: free ? r.skill : rivalSkill(r.skill, round), aggression: r.aggression,
+    }))
     list.push({
       id: PLAYER_ID, name: player ? 'Você' : 'Sucateiro X', carId: playerCar,
       stats: effectiveStats(playerCar, player ? this.save.data.upgrades[playerCar] : undefined),
@@ -207,23 +200,23 @@ export class App {
   /** Fade through black while replacing the live preview race's track/car scene. */
   private transitionDemo(): void {
     const token = ++this.transitionToken
-    this.sceneCurtain.classList.add('active')
+    this.renderer.canvas.classList.add('scene-fade')
     window.setTimeout(() => {
       if (token !== this.transitionToken) return
       if (this.screen !== 'free') {
-        this.sceneCurtain.classList.remove('active')
+        this.renderer.canvas.classList.remove('scene-fade')
         return
       }
       this.startDemo()
       window.setTimeout(() => {
-        if (token === this.transitionToken) this.sceneCurtain.classList.remove('active')
+        if (token === this.transitionToken) this.renderer.canvas.classList.remove('scene-fade')
       }, 55)
     }, 210)
   }
 
   private startRace(def: TrackDef): void {
     this.transitionToken++
-    this.sceneCurtain.classList.remove('active')
+    this.renderer.canvas.classList.remove('scene-fade')
     const d = this.save.data
     const round = d.championship?.round ?? 0
     const free = this.mode.kind === 'free'
@@ -378,7 +371,7 @@ export class App {
   private show(s: Screen): void {
     if (this.screen === 'free' && s !== 'free') {
       this.transitionToken++
-      this.sceneCurtain.classList.remove('active')
+      this.renderer.canvas.classList.remove('scene-fade')
     }
     this.screen = s
     this.backAction = null
@@ -421,8 +414,8 @@ export class App {
             <h2>Campeonato pela vaga de resgate</h2>
             <p>Doze etapas em doze circuitos abandonados. Pontos por etapa: 12, 8, 6, 5, 4, 3, 2, 1. Veículo destruído não pontua.</p>
             <p>Os rivais ficam mais rápidos a cada etapa. Gaste a sucata ganha na garagem entre as corridas.</p>
-            <p class="muted">Carro atual: <b>${carById(d.car).name}</b></p>
-            <div class="row"><button class="btn primary" data-act="champ-new">Começar</button><button class="btn" data-act="cars">Trocar carro</button><button class="btn ghost" data-act="title">Voltar</button></div>
+            <div class="selected-car-control"><button class="icon-button" type="button" data-act="garage" aria-label="Abrir garagem" title="Abrir garagem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.9 7.9 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.3 7.3 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54a7.3 7.3 0 0 0-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.65 8.84a.5.5 0 0 0 .12.64L4.8 11.06a7.9 7.9 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.5.5 0 0 0 .5.42h3.84a.5.5 0 0 0 .5-.42l.36-2.54c.58-.22 1.13-.54 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7"/></svg></button><div class="selected-car" aria-label="Carro selecionado: ${carById(d.car).name}"><span>Carro selecionado</span><strong>${carById(d.car).name}</strong></div></div>
+            <div class="row"><button class="btn primary" data-act="champ-new">Começar</button><button class="btn ghost" data-act="title">Voltar</button></div>
             <p class="hint">A garagem do campeonato fica restrita ao carro inscrito. Na corrida livre todos os carros continuam disponíveis.</p>
           </div>`
         } else {
@@ -435,8 +428,9 @@ export class App {
                 <h2>${def.name}</h2>
                 <div class="sub">${def.subtitle}</div>
                 <p>${def.story}</p>
-                <p class="muted">Carro: <b>${carById(ch.car).name}</b> &middot; Sucata: <b>${d.scrap}</b>${d.bestRace[def.id] ? ` &middot; Recorde: ${formatTime(d.bestRace[def.id])}` : ''}</p>
-                <div class="row"><button class="btn primary" data-act="race-champ">Largar</button><button class="btn" data-act="garage">Garagem</button></div>
+                <div class="selected-car-control"><button class="icon-button" type="button" data-act="garage" aria-label="Abrir garagem" title="Abrir garagem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.9 7.9 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.3 7.3 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54a7.3 7.3 0 0 0-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.65 8.84a.5.5 0 0 0 .12.64L4.8 11.06a7.9 7.9 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.5.5 0 0 0 .5.42h3.84a.5.5 0 0 0 .5-.42l.36-2.54c.58-.22 1.13-.54 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7"/></svg></button><div class="selected-car" aria-label="Carro selecionado: ${carById(ch.car).name}"><span>Carro selecionado</span><strong>${carById(ch.car).name}</strong></div></div>
+                <p class="muted">Sucata: <b>${d.scrap}</b>${d.bestRace[def.id] ? ` &middot; Recorde: ${formatTime(d.bestRace[def.id])}` : ''}</p>
+                <div class="row"><button class="btn primary" data-act="race-champ">Largar</button></div>
                 <div class="row"><button class="btn ghost" data-act="title">Menu</button><button class="btn ghost danger" data-act="champ-quit">Abandonar</button></div>
               </div>
               <div>
@@ -458,7 +452,7 @@ export class App {
         this.showroom.show(this.garageCar)
         html = `<div class="card side">
           <h2>Escolha o carro</h2>
-          <div class="tabs">${CARS.map(c => `<button class="tab ${c.id === this.garageCar ? 'on' : ''}" data-act="pick" data-arg="${c.id}">${c.name}</button>`).join('')}</div>
+            <div class="tabs">${selectableCars(d.championsWon).map(c => `<button class="tab ${c.id === this.garageCar ? 'on' : ''}" data-act="pick" data-arg="${c.id}">${c.name}</button>`).join('')}</div>
           <p>${carById(this.garageCar).blurb}</p>
           ${bars(statBars(this.garageCar, d.upgrades[this.garageCar]))}
           <div class="row"><button class="btn primary" data-act="car-ok">Usar este carro</button><button class="btn ghost" data-act="back-champ">Voltar</button></div>
@@ -468,7 +462,8 @@ export class App {
       case 'garage': {
         const inChamp = !!(ch?.active && !ch.finished)
         const locked = this.garageFrom === 'champ' && inChamp
-        const id = locked ? ch!.car : this.garageCar
+        const options = selectableCars(d.championsWon)
+        const id = locked ? ch!.car : (options.some(c => c.id === this.garageCar) ? this.garageCar : d.car)
         this.showroom.show(id)
         const ups = d.upgrades[id]
         html = `<div class="card side">
@@ -495,11 +490,12 @@ export class App {
         const def = trackById(sel)
         html = `<div class="card wide">
           <h2>Corrida livre</h2>
+          <div class="selected-car-control"><button class="icon-button" type="button" data-act="garage" aria-label="Abrir garagem" title="Abrir garagem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.9 7.9 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.3 7.3 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54a7.3 7.3 0 0 0-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.65 8.84a.5.5 0 0 0 .12.64L4.8 11.06a7.9 7.9 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.5.5 0 0 0 .5.42h3.84a.5.5 0 0 0 .5-.42l.36-2.54c.58-.22 1.13-.54 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7"/></svg></button><div class="selected-car" aria-label="Carro selecionado: ${carById(d.car).name}"><span>Carro selecionado</span><strong>${carById(d.car).name}</strong></div></div>
           <div class="tabs">${TRACKS.map(t => `<button class="tab ${t.id === sel ? 'on' : ''}" data-act="ftrack" data-arg="${t.id}">${t.name}</button>`).join('')}</div>
           <div class="sub">${def.subtitle}</div>
           <p>${def.story}</p>
-          <p class="muted">Recorde: <b>${formatTime(d.bestRace[def.id] ?? NaN)}</b> &middot; Melhor volta: <b>${formatTime(d.bestLap[def.id] ?? NaN)}</b> &middot; Carro: <b>${carById(d.car).name}</b></p>
-          <div class="row"><button class="btn primary" data-act="race-free">Largar</button><button class="btn" data-act="garage">Trocar carro</button><button class="btn ghost" data-act="title">Voltar</button></div>
+          <p class="muted">Recorde: <b>${formatTime(d.bestRace[def.id] ?? NaN)}</b> &middot; Melhor volta: <b>${formatTime(d.bestLap[def.id] ?? NaN)}</b></p>
+          <div class="row"><button class="btn primary" data-act="race-free">Largar</button><button class="btn ghost" data-act="title">Voltar</button></div>
         </div>`
         if (this.mode.kind !== 'free') this.mode = { kind: 'free', track: sel }
         this.backAction = () => this.show('title')
@@ -515,6 +511,8 @@ export class App {
           ${tog('muted', d.muted, 'Silenciar tudo')}
           <div class="label">Qualidade gráfica</div>
           <div class="tabs">${q('low', 'Baixa')}${q('medium', 'Média')}${q('high', 'Alta')}</div>
+          <label class="slider"><span>Brilho <output data-value="brightness">${d.brightness}%</output></span><input type="range" min="50" max="150" step="5" value="${d.brightness}" data-set="brightness" aria-label="Brilho"></label>
+          <label class="slider"><span>Contraste <output data-value="contrast">${d.contrast}%</output></span><input type="range" min="50" max="150" step="5" value="${d.contrast}" data-set="contrast" aria-label="Contraste"></label>
           ${tog('reducedMotion', d.reducedMotion, 'Reduzir tremor de câmera')}
           ${tog('autoThrottle', d.autoThrottle, 'Aceleração automática (toque)')}
           <div class="keys"><b>Teclado:</b> W ou seta para cima acelera, S ou seta para baixo freia e dá ré, A/D ou setas laterais esterçam, Shift nitro, Espaço freio de mão, C câmera, R reposicionar, Esc pausa.<br><b>Controle:</b> RT acelerar, LT frear, analógico direção, Y/RB nitro, X freio de mão, LB câmera, Start pausa.</div>
@@ -580,6 +578,7 @@ export class App {
           <div class="eyebrow">Fim do campeonato</div>
           <h2>${won ? 'O assento é seu' : 'A nave partiu sem você'}</h2>
           <p>${won ? 'A rampa de embarque se fecha atrás do seu carro amassado. Os motores da nave rugem e Kessler-9 encolhe na janela até virar um ponto de poeira.' : `${nameOf(table[0]?.id ?? '')} sobe a rampa de embarque. Você assiste ao rastro da nave sumir no céu tóxico. Ainda há sucata nas pistas e outro campeonato pode começar.`}</p>
+          ${won && this.carrascoUnlockedNotice ? '<p class="badge" role="status">Carrasco desbloqueado! Agora você pode selecioná-lo na garagem.</p>' : ''}
           <table class="tbl"><thead><tr><th>#</th><th>Piloto</th><th>Vitórias</th><th>Pts</th></tr></thead><tbody>
           ${table.map((r, i) => `<tr class="${r.id === PLAYER_ID ? 'me' : ''}"><td>${i + 1}</td><td>${nameOf(r.id)}</td><td>${r.wins}</td><td><b>${r.points}</b></td></tr>`).join('')}
           </tbody></table>
@@ -596,11 +595,16 @@ export class App {
   }
 
   private onInputChange(el: HTMLInputElement, commit = false): void {
-    const key = el.dataset.set as 'musicVolume' | 'sfxVolume' | undefined
+    const key = el.dataset.set as 'musicVolume' | 'sfxVolume' | 'brightness' | 'contrast' | undefined
     if (!key) return
-    const v = Number(el.value)
+    const raw = Number(el.value)
+    const v = key === 'brightness' || key === 'contrast' ? Math.round(Math.min(150, Math.max(50, raw))) : raw
     this.save.data[key] = v
-    this.applyAudio()
+    if (key === 'brightness' || key === 'contrast') {
+      this.renderer.applyImageAdjustments(this.save.data.brightness, this.save.data.contrast)
+      const output = this.panel.querySelector<HTMLOutputElement>(`output[data-value="${key}"]`)
+      if (output) output.value = `${v}%`
+    } else this.applyAudio()
     if (commit) this.save.update({ [key]: v })
   }
 
@@ -637,12 +641,12 @@ export class App {
       case 'settings':
       case 'credits':
       case 'cars':
-        if (a === 'cars') this.garageCar = d.car
+        if (a === 'cars') this.garageCar = selectableCars(d.championsWon).some(c => c.id === d.car) ? d.car : selectableCars(d.championsWon)[0].id
         this.show(a)
         break
       case 'garage':
         this.garageFrom = this.screen === 'champ' ? 'champ' : this.screen === 'free' ? 'free' : 'title'
-        this.garageCar = d.car
+        this.garageCar = selectableCars(d.championsWon).some(c => c.id === d.car) ? d.car : selectableCars(d.championsWon)[0].id
         this.show('garage')
         break
       case 'garage-back':
@@ -662,10 +666,12 @@ export class App {
         this.show('free')
         break
       case 'pick':
+        if (!selectableCars(d.championsWon).some(c => c.id === arg)) return
         this.garageCar = arg as CarId
         this.show('cars')
         break
       case 'car-ok':
+        if (!selectableCars(d.championsWon).some(c => c.id === this.garageCar)) return
         this.save.update({ car: this.garageCar })
         this.show('champ')
         break
@@ -673,18 +679,21 @@ export class App {
         this.show('champ')
         break
       case 'gpick':
+        if (!selectableCars(d.championsWon).some(c => c.id === arg)) return
         this.garageCar = arg as CarId
         this.show('garage')
         break
       case 'gprev':
       case 'gnext': {
-        const index = CARS.findIndex(c => c.id === this.garageCar)
+        const options = selectableCars(d.championsWon)
+        const index = options.findIndex(c => c.id === this.garageCar)
         const delta = a === 'gprev' ? -1 : 1
-        this.garageCar = CARS[(index + delta + CARS.length) % CARS.length].id
+        this.garageCar = options[(index + delta + options.length) % options.length].id
         this.show('garage')
         break
       }
       case 'gselect':
+        if (!selectableCars(d.championsWon).some(c => c.id === arg)) return
         this.save.update({ car: arg as CarId })
         this.show('garage')
         break
@@ -771,6 +780,7 @@ export class App {
         const ch = this.save.data.championship
         if (this.mode.kind === 'champ' && ch?.finished) {
           const won = standings(ch)[0]?.id === PLAYER_ID
+          this.carrascoUnlockedNotice = won && d.championsWon === 0
           if (won) this.save.update({ championsWon: d.championsWon + 1 })
           this.show('final')
         } else {

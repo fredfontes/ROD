@@ -32,7 +32,7 @@ export class Renderer {
   private scene?: THREE.Scene
   private camera?: THREE.PerspectiveCamera
 
-  constructor(readonly canvas: HTMLCanvasElement, quality: Quality) {
+  constructor(readonly canvas: HTMLCanvasElement, quality: Quality, brightness = 100, contrast = 100) {
     this.preset = QUALITY_PRESETS[quality]
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: this.preset.antialias, powerPreference: 'high-performance' })
     this.gl.outputColorSpace = THREE.SRGBColorSpace
@@ -40,6 +40,7 @@ export class Renderer {
     this.gl.toneMappingExposure = 1.3
     this.gl.shadowMap.type = THREE.PCFSoftShadowMap
     this.applyQuality(quality)
+    this.applyImageAdjustments(brightness, contrast)
     window.addEventListener('resize', () => this.resize())
     // Rotating a phone settles its viewport a frame or two after the event, and some Android
     // shells only report the change through the visual viewport.
@@ -52,6 +53,10 @@ export class Renderer {
 
   get shadowMapSize(): number {
     return this.preset.shadowMap
+  }
+
+  applyImageAdjustments(brightness: number, contrast: number): void {
+    this.canvas.style.filter = `brightness(${brightness / 100}) contrast(${contrast / 100})`
   }
 
   applyQuality(quality: Quality): void {

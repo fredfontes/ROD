@@ -126,3 +126,21 @@
   - Implementação: botões focáveis com alvos touch de pelo menos 52 px, rótulo com `aria-live`, rotação circular pelo teclado horizontal e clique/tap; mantidos os controles de melhorias e de confirmação do carro selecionado.
 - [x] **Ocultar a Garagem no menu principal.** Remover apenas o botão da tela de título; manter acessos necessários pelo campeonato e pelo botão “Trocar carro” da Corrida Livre.
 - [x] **Validação conjunta.** `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm smoke` devem passar após a implementação.
+
+## v0.17 — transição só no fundo e identificação do carro selecionado
+- [x] **Manter a interface da Corrida Livre na frente durante a transição de pista.** O efeito de transição deve aplicar-se apenas à cena 3D de fundo; controles e interface continuam visíveis e interativos.
+  - Evidência: a classe `scene-fade` agora é aplicada somente ao canvas `#game`; teste Playwright confirmou que o botão “Largar” continua sendo a camada superior durante a transição e o fundo chega à pista escolhida.
+- [x] **Informar explicitamente qual carro está selecionado.** A Corrida Livre deve identificar de forma clara o carro atualmente selecionado.
+  - Evidência: badge “Carro selecionado” com o nome visível no topo do painel da Corrida Livre; verificado no navegador com o valor “Sucateiro”.
+- [x] **Validação do ajuste.** Typecheck, 123 testes, build e verificação Playwright direcionada passaram; sem erros de navegador, com a tela inicializando e o servidor de prévia ainda em execução.
+
+## v0.18 — carro selecionado e acesso à garagem por engrenagem
+- [x] **Padronizar o cartão “Carro selecionado” no campeonato e na Corrida Livre.** Exibir o mesmo destaque visual com o nome do carro nas duas áreas.
+- [x] **Substituir os botões textuais de troca/garagem por um botão de ícone.** Remover “Trocar carro” e “Garagem” dos painéis do campeonato e da Corrida Livre; colocar um botão acessível com ícone de engrenagem imediatamente à direita do cartão do carro, abrindo a garagem para selecionar o veículo antes do campeonato e mantendo restrita ao veículo inscrito durante a temporada.
+- [x] **Validação do ajuste.** `pnpm typecheck`, 123 testes, `pnpm build` e resposta HTTP 200 da prévia passaram.
+
+## v0.19 — Carrasco, rival lendário e carro desbloqueável
+- [x] **Gerar e integrar o Carrasco a partir do conceito aprovado.** Criar o modelo 3D do hot rod apocalíptico aprovado e usá-lo tanto no showroom quanto na pista, preservando fallback procedural e registrando o asset no fluxo Three.js. O GLB está registrado em `assets.lock.json`, referenciado no manifesto e copiado para o fallback local do GitHub Pages.
+- [x] **Adicionar o Carrasco como rival de campeonato com o melhor conjunto de status.** O rival deve participar das etapas do campeonato como um piloto distinto, sem repetir o carro do jogador nem os demais veículos; seus indicadores de velocidade, aceleração, controle e resistência devem superar os do elenco atual. `assignRivalCars` preserva o rival no campeonato, remove-o da lista livre e garante chassis únicos; testes cobrem status e grades.
+- [x] **Bloquear o Carrasco na seleção até o jogador vencer um campeonato em primeiro lugar.** Antes do desbloqueio, não listar o Carrasco na garagem nem permitir que saves antigos ou ações diretas o selecionem; após vencer, disponibilizá-lo como carro jogável. O parse do save, os controles de seleção e a navegação da garagem respeitam `championsWon`; a primeira vitória exibe o aviso de desbloqueio.
+- [x] **Validar integração e desbloqueio.** Executar typecheck, testes, build e smoke; confirmar compatibilidade de saves, grid de rivais e carregamento do modelo/fallback. Verificado: `pnpm typecheck`, 127 testes, `pnpm build`, `pnpm smoke`; o fallback é servido no build e confere com o SHA-256 registrado.
