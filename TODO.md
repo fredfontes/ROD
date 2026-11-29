@@ -13,3 +13,12 @@
   - Evidência: `TouchControls.push()` aplica `auto` somente ao toque; teclado continua manual.
 - [x] **Validar e publicar a versão confirmada.** Passar `pnpm typecheck`, `pnpm test`, `pnpm build` e `timeout 600 pnpm smoke`; salvar o checkpoint do projeto Manus; atualizar a branch `main` do repositório GitHub ROD e criar a branch de backup `0.03`.
   - Evidência: typecheck, 57 testes, build e smoke OK; checkpoint Manus `1d2c9e9`; commit `a51ed85` na `main` do GitHub e branch de backup `0.03`; Pages publicando o bundle do Vite. O build legado da raiz do repositório também roda a cada push, então o workflow aguarda 75 s antes de publicar e verifica o site ao final.
+- [x] **Corrigir o céu do panorama na gameplay.** O fundo aparecia como uma mancha esticada no alto da tela; trocar o recorte alto por uma faixa fina de horizonte, repetida em três blocos espelhados para fechar 360° sem emenda, com escala próxima de 1:1 pixel de tela e gradação mais leve por pista.
+  - Evidência: recorte de 28%–50% da altura, três tiles no canvas, altura do cilindro `radius*0.23`, anisotropia 8, tinta `soft-light` 0,36 e `multiply` 0,08; capturas das quatro pistas mostram skyline legível atrás das construções.
+- [x] **Separar a garagem do campeonato da garagem da corrida livre.** No campeonato a garagem fica restrita ao carro inscrito (só melhorias); na corrida livre todos os carros continuam selecionáveis, mesmo com um campeonato em andamento.
+  - Evidência: `garageFrom` guarda a tela de origem; abas de carro e botão "Selecionar" só aparecem no contexto livre; melhorias usam o carro do contexto; o botão "Trocar carro" do campeonato só aparece antes de começar.
+- [x] **Remover a seção de modelo próprio da garagem.** Tirar o bloco de envio de `.glb` da interface, mantendo o resto da garagem intacto.
+  - Evidência: bloco `.glb`, ação `glb-clear` e o upload por input de arquivo removidos de `app.ts`.
+- [x] **Girar o modelo do carro com mouse ou dedo.** Arrastar horizontalmente no showroom gira o carro nos dois sentidos; o giro automático retoma depois de uma pausa.
+  - Evidência: `Showroom.dragStart/dragBy/dragEnd` com captura de ponteiro no canvas; dica "Arraste o carro..." no card; capturas antes/depois do arrasto confirmam o giro.
+- [ ] **Publicar a versão 0.04.** Repetir a validação completa, salvar checkpoint, publicar na `main` e criar a branch de backup `0.04`.

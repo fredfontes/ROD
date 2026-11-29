@@ -10,11 +10,13 @@ export class Showroom {
   private model?: CarModel
   private current = ''
   private spin = 0
+  private idle = 10
+  private dragging = false
   constructor(private readonly lib: Library) {
-    this.scene.background = new THREE.Color(0x15110e)
-    this.scene.fog = new THREE.Fog(0x15110e, 14, 40)
-    this.scene.add(new THREE.HemisphereLight(0xffd6a8, 0x201814, 1.3))
-    const key = new THREE.DirectionalLight(0xffc890, 2.6)
+    this.scene.background = new THREE.Color(0x140e18)
+    this.scene.fog = new THREE.Fog(0x140e18, 14, 40)
+    this.scene.add(new THREE.HemisphereLight(0xdcc6ff, 0x1a1024, 0.95))
+    const key = new THREE.DirectionalLight(0xffd9f2, 1.7)
     key.position.set(5, 9, 6)
     key.castShadow = true
     key.shadow.mapSize.set(1024, 1024)
@@ -22,19 +24,22 @@ export class Showroom {
     sc.left = sc.bottom = -6
     sc.right = sc.top = 6
     this.scene.add(key)
-    const rim = new THREE.DirectionalLight(0x6ab8ff, 1.4)
+    const rim = new THREE.DirectionalLight(0xff2bd6, 0.4)
     rim.position.set(-6, 4, -7)
     this.scene.add(rim)
-    const floor = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.4, 0.3, 48), lib.material('plate', { color: 0x8a8580, metalness: 0.6, roughness: 0.55, repeat: [3, 3] }))
+    const fill = new THREE.DirectionalLight(0x873bff, 0.3)
+    fill.position.set(-4, 2, 7)
+    this.scene.add(fill)
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.4, 0.3, 48), lib.material('plate', { color: 0x5c5266, metalness: 0.55, roughness: 0.62, repeat: [3, 3] }))
     floor.position.y = -0.15
     floor.receiveShadow = true
     this.scene.add(floor)
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), lib.material('concrete', { color: 0x5a544c, repeat: [10, 10] }))
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), lib.material('concrete', { color: 0x3a3044, repeat: [10, 10] }))
     ground.rotation.x = -Math.PI / 2
     ground.position.y = -0.3
     ground.receiveShadow = true
     this.scene.add(ground)
-    const ringMat = new THREE.MeshStandardMaterial({ color: 0x301808, emissive: 0xffa630, emissiveIntensity: 0.9 })
+    const ringMat = new THREE.MeshStandardMaterial({ color: 0x2a0f24, emissive: 0xff2bd6, emissiveIntensity: 0.55 })
     const ring = new THREE.Mesh(new THREE.TorusGeometry(4.3, 0.05, 6, 64), ringMat)
     ring.rotation.x = Math.PI / 2
     this.scene.add(ring)
@@ -56,10 +61,33 @@ export class Showroom {
     if (this.model) this.scene.remove(this.model.root)
     const def = carById(id)
     this.model = buildCar(def, color ?? def.style.color, this.lib, this.lib.carModels.get(id), this.lib.carManifest[id])
+    // The turntable is lit for the body shape; the race headlight would only blow out the shot.
+    this.model.headlight.intensity = 0
+    this.model.taillights.emissiveIntensity = 0.3
     this.scene.add(this.model.root)
   }
+  /** Mouse/touch drag on the canvas rotates the car; the turntable resumes after a short pause. */
+  dragStart(): void {
+    this.dragging = true
+    this.idle = 0
+  }
+  dragBy(dx: number): void {
+    if (!this.dragging) return
+    this.spin += dx * 0.009
+    this.idle = 0
+  }
+  dragEnd(): void {
+    this.dragging = false
+    this.idle = 0
+  }
+  get isDragging(): boolean {
+    return this.dragging
+  }
   update(dt: number, wide: boolean): void {
-    this.spin += dt * 0.5
+    if (!this.dragging) {
+      this.idle += dt
+      if (this.idle > 1.4) this.spin += dt * 0.45
+    }
     if (this.model) this.model.root.rotation.y = this.spin
     // On wide screens the car sits right of the menu panel; on portrait it sits above it.
     const tx = wide ? -1.6 : 0

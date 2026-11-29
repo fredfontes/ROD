@@ -139,8 +139,9 @@ const panoramaTextures = new Map<string, THREE.Texture>()
 
 /**
  * The concept panoramas are oblique/aerial views, so mapping them straight onto a sphere tilts the
- * city. Instead, crop the level horizon band, mirror it for a seamless 360° wrap and grade it toward
- * the track palette. The result is drawn on a cylinder, which keeps the horizon truly level.
+ * city. Instead, crop a level horizon band, tile it three times (mirrored in the middle) so it wraps
+ * 360° without a seam and grade it toward the track palette. Three tiles keep the band close to 1:1
+ * screen pixels at the cylinder distance, so the skyline stays crisp instead of turning into a smear.
  */
 function panoramaTexture(src: string, tint: number, warm: number): THREE.Texture {
   const key = `${src}|${tint}`
@@ -149,55 +150,56 @@ function panoramaTexture(src: string, tint: number, warm: number): THREE.Texture
   const texture = panoramaLoader.load(src, loaded => {
     const image = loaded.image as HTMLImageElement
     const srcW = image.naturalWidth
-    const bandTop = Math.round(image.naturalHeight * 0.02)
-    const bandH = Math.round(image.naturalHeight * 0.52)
+    const bandTop = Math.round(image.naturalHeight * 0.28)
+    const bandH = Math.round(image.naturalHeight * 0.22)
     const canvas = document.createElement('canvas')
-    canvas.width = srcW * 2
+    canvas.width = srcW * 3
     canvas.height = bandH
     const ctx = canvas.getContext('2d')!
-    ctx.filter = 'saturate(.62) contrast(1.04) brightness(.94)'
+    ctx.filter = 'saturate(.78) contrast(1.08) brightness(.98)'
     ctx.drawImage(image, 0, bandTop, srcW, bandH, 0, 0, srcW, bandH)
-    // Mirrored half hides the seam of a non-tileable concept image.
+    // Mirrored middle tile hides the seam of a non-tileable concept image.
     ctx.save()
-    ctx.translate(canvas.width, 0)
+    ctx.translate(srcW * 2, 0)
     ctx.scale(-1, 1)
     ctx.drawImage(image, 0, bandTop, srcW, bandH, 0, 0, srcW, bandH)
     ctx.restore()
+    ctx.drawImage(image, 0, bandTop, srcW, bandH, srcW * 2, 0, srcW, bandH)
     ctx.filter = 'none'
     const color = new THREE.Color(tint)
     ctx.globalCompositeOperation = 'soft-light'
-    ctx.globalAlpha = 0.55
+    ctx.globalAlpha = 0.36
     ctx.fillStyle = `#${color.getHexString()}`
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.globalCompositeOperation = 'multiply'
-    ctx.globalAlpha = 0.18
+    ctx.globalAlpha = 0.08
     const warmColor = new THREE.Color(warm)
     ctx.fillStyle = `#${warmColor.getHexString()}`
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.globalCompositeOperation = 'source-over'
     ctx.globalAlpha = 1
     // Soft haze at the very bottom blends the band into the ground plane.
-    const fade = ctx.createLinearGradient(0, canvas.height * 0.82, 0, canvas.height)
+    const fade = ctx.createLinearGradient(0, canvas.height * 0.78, 0, canvas.height)
     fade.addColorStop(0, 'rgba(0,0,0,0)')
-    fade.addColorStop(1, 'rgba(0,0,0,0.55)')
+    fade.addColorStop(1, 'rgba(0,0,0,0.7)')
     ctx.fillStyle = fade
-    ctx.fillRect(0, canvas.height * 0.82, canvas.width, canvas.height * 0.18)
+    ctx.fillRect(0, canvas.height * 0.78, canvas.width, canvas.height * 0.22)
     // Feather the top edge into the sky dome so the band has no visible cut line.
-    const topFade = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.16)
+    const topFade = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.12)
     topFade.addColorStop(0, 'rgba(0,0,0,1)')
     topFade.addColorStop(1, 'rgba(0,0,0,0)')
     ctx.globalCompositeOperation = 'destination-out'
     ctx.fillStyle = topFade
-    ctx.fillRect(0, 0, canvas.width, canvas.height * 0.16)
+    ctx.fillRect(0, 0, canvas.width, canvas.height * 0.12)
     ctx.globalCompositeOperation = 'source-over'
     loaded.image = canvas as unknown as HTMLImageElement
     loaded.colorSpace = THREE.SRGBColorSpace
-    loaded.anisotropy = 4
+    loaded.anisotropy = 8
     loaded.needsUpdate = true
   }, undefined, error => console.warn(`Panorama ${src} failed to load`, error))
   texture.wrapS = THREE.RepeatWrapping
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 4
+  texture.anisotropy = 8
   panoramaTextures.set(key, texture)
   return texture
 }
@@ -337,14 +339,15 @@ export class World {
     const panoPath = PANORAMAS[this.def.id]
     if (panoPath) {
       const radius = Math.min(2600, this.def.radius * 11)
-      const height = radius * 0.3
+      // Height derived from the band aspect so the skyline keeps its proportions on screen.
+      const height = radius * 0.23
       const backdrop = mesh(
-        new THREE.CylinderGeometry(radius, radius, height, 72, 1, true),
+        new THREE.CylinderGeometry(radius, radius, height, 96, 1, true),
         new THREE.MeshBasicMaterial({ map: panoramaTexture(panoPath, th.fog, th.sun), side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false, transparent: true }),
         false,
         false,
       )
-      backdrop.position.y = this.track.groundY + height * 0.34
+      backdrop.position.y = this.track.groundY + height * 0.42
       backdrop.renderOrder = -9
       backdrop.frustumCulled = false
       backdrop.name = `panorama-${this.def.id}`

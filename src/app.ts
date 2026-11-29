@@ -1,5 +1,4 @@
 import { Audio } from './engine/audio'
-import { carStore } from './engine/carStore'
 import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
 import { Renderer } from './engine/renderer'
@@ -58,6 +57,8 @@ export class App {
   private lastEarned = 0
   private moveLatch = { x: 0, y: 0 }
   private garageCar: CarId
+  /** Which screen opened the garage: the championship locks the car, free play does not. */
+  private garageFrom: 'champ' | 'free' | 'title' = 'free'
   private stuckT = 0
   private coarse = matchMedia('(pointer: coarse)').matches
   private backAction: (() => void) | null = null
@@ -73,6 +74,7 @@ export class App {
     this.ui.append(this.touch.el)
     this.showroom = new Showroom(lib)
     this.garageCar = this.save.data.car
+    this.wireShowroomDrag()
     this.input.autoThrottle = this.save.data.autoThrottle
     this.applyAudio()
     this.hud.pauseButton.addEventListener('click', () => this.pause())
@@ -111,6 +113,31 @@ export class App {
   private applyAudio(): void {
     const d = this.save.data
     this.audio.setVolumes(d.musicVolume, d.sfxVolume, d.muted)
+  }
+
+  /** Drag with mouse or finger to spin the car model in the garage / car picker. */
+  private wireShowroomDrag(): void {
+    const canvas = this.renderer.canvas
+    let lastX = 0
+    canvas.addEventListener('pointerdown', e => {
+      if (this.screen !== 'cars' && this.screen !== 'garage') return
+      this.showroom.dragStart()
+      lastX = e.clientX
+      try {
+        canvas.setPointerCapture(e.pointerId)
+      } catch {
+        /* pointer capture is best effort */
+      }
+    })
+    canvas.addEventListener('pointermove', e => {
+      if (!this.showroom.isDragging) return
+      this.showroom.dragBy(e.clientX - lastX)
+      lastX = e.clientX
+    })
+    const end = (): void => this.showroom.dragEnd()
+    canvas.addEventListener('pointerup', end)
+    canvas.addEventListener('pointercancel', end)
+    canvas.addEventListener('pointerleave', end)
   }
 
   // ─── races ──────────────────────────────────────────────────────────────
@@ -329,6 +356,7 @@ export class App {
             <p>Os rivais ficam mais rápidos a cada etapa. Gaste a sucata ganha na garagem entre as corridas.</p>
             <p class="muted">Carro atual: <b>${carById(d.car).name}</b></p>
             <div class="row"><button class="btn primary" data-act="champ-new">Começar</button><button class="btn" data-act="cars">Trocar carro</button><button class="btn ghost" data-act="title">Voltar</button></div>
+            <p class="hint">A garagem do campeonato fica restrita ao carro inscrito. Na corrida livre todos os carros continuam disponíveis.</p>
           </div>`
         } else {
           const def = TRACKS[ch.round]
@@ -372,12 +400,15 @@ export class App {
         break
       case 'garage': {
         const inChamp = !!(ch?.active && !ch.finished)
-        const id = inChamp ? ch!.car : this.garageCar
+        const locked = this.garageFrom === 'champ' && inChamp
+        const id = locked ? ch!.car : this.garageCar
         this.showroom.show(id)
         const ups = d.upgrades[id]
         html = `<div class="card side">
           <h2>Garagem</h2>
-          ${inChamp ? `<p class="muted">Durante o campeonato só o carro inscrito pode ser melhorado.</p>` : `<div class="tabs">${CARS.map(c => `<button class="tab ${c.id === id ? 'on' : ''}" data-act="gpick" data-arg="${c.id}">${c.name}</button>`).join('')}</div>`}
+          ${locked
+            ? `<p class="muted">Garagem do campeonato: só o carro inscrito pode ser melhorado. Para trocar de carro, abra a garagem pela corrida livre.</p>`
+            : `<div class="tabs">${CARS.map(c => `<button class="tab ${c.id === id ? 'on' : ''}" data-act="gpick" data-arg="${c.id}">${c.name}</button>`).join('')}</div>`}
           <div class="scrap-total">Sucata disponível: <b>${d.scrap}</b></div>
           ${bars(statBars(id, ups))}
           <div class="ups">${UPGRADES.map(u => {
@@ -386,14 +417,8 @@ export class App {
             return `<div class="up"><div><b>${u.name}</b> <span class="pips">${[0, 1, 2].map(i => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span><small>${u.blurb}</small></div>
               <button class="btn small" data-act="buy" data-arg="${u.id}" ${cost === null || cost > d.scrap ? 'disabled' : ''}>${cost === null ? 'Máx.' : `${cost}`}</button></div>`
           }).join('')}</div>
-          <div class="glb">
-            <div><b>Modelo próprio (.glb)</b><small>${this.lib.carModels.has(id) ? 'Modelo personalizado carregado.' : 'Usando o modelo poligonal padrão.'}</small></div>
-            <div class="row tight">
-              <label class="btn small" data-act="noop">Enviar .glb<input type="file" accept=".glb,model/gltf-binary" data-file="${id}" hidden></label>
-              ${this.lib.carModels.has(id) ? `<button class="btn small ghost" data-act="glb-clear" data-arg="${id}">Remover</button>` : ''}
-            </div>
-          </div>
-          <div class="row">${!inChamp ? `<button class="btn primary" data-act="gselect" data-arg="${id}">${d.car === id ? 'Carro selecionado' : 'Selecionar'}</button>` : ''}<button class="btn ghost" data-act="garage-back">Voltar</button></div>
+          <p class="hint drag">${this.coarse ? 'Arraste o carro com o dedo para girar o modelo.' : 'Arraste o carro com o mouse para girar o modelo.'}</p>
+          <div class="row">${!locked ? `<button class="btn primary" data-act="gselect" data-arg="${id}">${d.car === id ? 'Carro selecionado' : 'Selecionar'}</button>` : ''}<button class="btn ghost" data-act="garage-back">Voltar</button></div>
         </div>`
         this.backAction = () => this.act('garage-back')
         break
@@ -501,24 +526,6 @@ export class App {
     this.panel.className = `screen s-${s}`
     const first = this.panel.querySelector<HTMLElement>('.btn.primary:not([disabled]), [data-act]:not([disabled])')
     if (first && !this.coarse) first.focus({ preventScroll: true })
-    for (const f of this.panel.querySelectorAll<HTMLInputElement>('input[type=file]')) {
-      f.addEventListener('change', () => void this.uploadGlb(f))
-    }
-  }
-
-  private async uploadGlb(f: HTMLInputElement): Promise<void> {
-    const file = f.files?.[0]
-    const id = f.dataset.file!
-    if (!file) return
-    try {
-      await this.lib.loadCarFile(id, file)
-      await carStore.put(id, file).catch(() => undefined)
-      this.showroom.show(id as CarId, undefined, true)
-      this.show('garage')
-    } catch (e) {
-      console.warn(e)
-      alert('Não foi possível ler este arquivo .glb.')
-    }
   }
 
   private onInputChange(el: HTMLInputElement, commit = false): void {
@@ -547,12 +554,12 @@ export class App {
         this.show(a)
         break
       case 'garage':
-        this.pauseReturn = this.screen === 'champ' ? 'champ' : this.screen === 'free' ? 'free' : 'title'
+        this.garageFrom = this.screen === 'champ' ? 'champ' : this.screen === 'free' ? 'free' : 'title'
         this.garageCar = d.car
         this.show('garage')
         break
       case 'garage-back':
-        this.show(this.pauseReturn === 'race' ? 'title' : this.pauseReturn)
+        this.show(this.garageFrom === 'champ' ? 'champ' : this.garageFrom === 'free' ? 'free' : 'title')
         break
       case 'free':
         this.mode = { kind: 'free', track: this.mode.kind === 'free' ? this.mode.track : TRACKS[0].id }
@@ -583,7 +590,7 @@ export class App {
         break
       case 'buy': {
         const ch = d.championship
-        const id = ch?.active && !ch.finished ? ch.car : this.garageCar
+        const id = this.garageFrom === 'champ' && ch?.active && !ch.finished ? ch.car : this.garageCar
         const ups = { ...d.upgrades[id] }
         const k = arg as keyof Upgrades
         const cost = upgradeCost(ups[k])
@@ -594,12 +601,6 @@ export class App {
         this.show('garage')
         break
       }
-      case 'glb-clear':
-        this.lib.carModels.delete(arg!)
-        void carStore.remove(arg!)
-        this.showroom.show(arg as CarId, undefined, true)
-        this.show('garage')
-        break
       case 'champ-new':
         this.save.update({ championship: newChampionship(d.car) })
         this.show('champ')
