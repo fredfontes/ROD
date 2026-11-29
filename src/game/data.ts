@@ -323,7 +323,15 @@ for (const def of TRACK_DEFS) {
   const base = TRACK_DEFS.find(d => d.props === def.props)
   if (base) def.theme = base.theme
 }
-
+/** Original layout of each theme: variants inherit its sky, panorama and skyline from here. */
+export const FAMILY_TRACK: Record<TrackDef['props'], string> = {
+  mine: 'poco7',
+  refinery: 'refinaria',
+  foundry: 'fundicao',
+  launch: 'plataforma',
+}
+/** Panorama a circuit renders: variants resolve to the track family they belong to. */
+export const panoramaIdOf = (def: TrackDef): string => FAMILY_TRACK[def.props]
 /** Championship order: three circuits per theme, grouped, so each environment gets a mini-series. */
 const THEME_ORDER: TrackDef['props'][] = ['mine', 'refinery', 'foundry', 'launch']
 export const TRACKS: TrackDef[] = [...TRACK_DEFS].sort((a, b) => THEME_ORDER.indexOf(a.props) - THEME_ORDER.indexOf(b.props))

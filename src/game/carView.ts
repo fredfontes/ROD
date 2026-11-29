@@ -223,21 +223,29 @@ function fitLamps(
   let beamZ = box.max.z
 
   if (id === 'rato') {
-    // Round lamps on top of the cage: walk back from the nose until the roof tube is found,
-    // so the pair always lands on the cage instead of hanging in the air.
+    // Round lamps perched on the highest point of the vehicle: walk back from the nose until the
+    // roof tube is found so the pair sits over the cage, then lift them clear of the roof line.
     const x = size.x * 0.19
     let z = box.max.z - size.z * 0.24
-    let yy = box.max.y - size.y * 0.08
     for (let i = 0; i < 18; i++) {
       const zz = box.max.z - size.z * (0.08 + i * 0.035)
       const top = topPoint(x, zz)
       if (top !== null && top > box.min.y + size.y * 0.6) {
         z = zz
-        yy = top + lampH * 0.35
         break
       }
     }
+    // Roof height right under each lamp, so the pair sits on the cage with a short post instead of
+    // hovering over an antenna that the bounding box also counts.
+    const roofs = [-x, x].map(sx => topPoint(sx, z) ?? box.max.y)
+    const roof = Math.max(...roofs)
+    const yy = roof + lampH * 1.05
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.75, metalness: 0.55 })
     for (const sx of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(lampH * 0.11, lampH * 0.13, Math.max(0.04, yy - roof), 8), postMat)
+      post.position.set(sx * x, roof + (yy - roof) / 2, z + 0.02)
+      post.castShadow = false
+      body.add(post)
       const lamp = new THREE.Mesh(roundLamp(lampH * 0.6), frontMat)
       lamp.position.set(sx * x, yy, z + 0.02)
       lamp.castShadow = false

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mulberry32 } from './ai'
-import type { TrackDef } from './data'
+import { panoramaIdOf, type TrackDef } from './data'
 import { CRUSHER_HALF_ALONG, type Barrel, type Crusher, type Pickup, type Puddle } from './hazards'
 import type { Library, ModelName } from './library'
 import type { RaceSim } from './sim'
@@ -547,9 +547,12 @@ export class World {
 
   private buildSky(): void {
     const th = this.def.theme
+    // Variant layouts inherit the sky, panorama and skyline of their track family.
+    const family = panoramaIdOf(this.def)
+    const panoPath = PANORAMAS[family]
     const geo = new THREE.SphereGeometry(1600, 48, 24)
     const mat = new THREE.MeshBasicMaterial({
-      map: skyDomeTexture(this.def.id, th.sky, hazeOf(th.fog), PANORAMAS[this.def.id]),
+      map: skyDomeTexture(family, th.sky, hazeOf(th.fog), panoPath),
       side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
     })
     const sky = new THREE.Mesh(geo, mat)
@@ -564,7 +567,6 @@ export class World {
     this.group.add(far)
     this.group.add(this.mesaRing(R, 120, th.mountains, th.fog, 0.4, 1, 4))
 
-    const panoPath = PANORAMAS[this.def.id]
     if (panoPath) {
       const radius = Math.min(2600, this.def.radius * 11)
       // Height derived from the band aspect so the skyline keeps its proportions on screen.
@@ -578,13 +580,13 @@ export class World {
       backdrop.position.y = this.track.groundY + height * 0.44
       backdrop.renderOrder = -9
       backdrop.frustumCulled = false
-      backdrop.name = `panorama-${this.def.id}`
+      backdrop.name = `panorama-${family}`
       this.group.add(backdrop)
     }
-    if (this.def.id === 'poco7' || this.def.id === 'plataforma') {
+    if (family === 'poco7' || family === 'plataforma') {
       const count = 96
       const skylineGeo = new THREE.BoxGeometry(1, 1, 1)
-      const palette = this.def.id === 'poco7' ? [0x3a3348, 0x2c3044, 0x453a52] : [0x33374e, 0x2b3145, 0x3e3a55]
+      const palette = family === 'poco7' ? [0x3a3348, 0x2c3044, 0x453a52] : [0x33374e, 0x2b3145, 0x3e3a55]
       const skylineMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: this.facadeTexture(), roughness: 0.94, metalness: 0.12 })
       const skyline = new THREE.InstancedMesh(skylineGeo, skylineMat, count)
       const dummy = new THREE.Object3D()
