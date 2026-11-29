@@ -1,6 +1,6 @@
 /* ROD: Race of Dystopia — service worker.
    Keeps the shell and the game bundle available offline after the first visit. */
-const VERSION = 'rod-v1'
+const VERSION = 'rod-v2'
 const SHELL = [
   './',
   './index.html',

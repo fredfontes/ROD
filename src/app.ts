@@ -18,6 +18,8 @@ import { TouchControls } from './ui/touch'
 type Screen = 'title' | 'story' | 'champ' | 'cars' | 'garage' | 'free' | 'settings' | 'credits' | 'race' | 'pause' | 'results' | 'final'
 /** The credits entry is parked in the menu for now; the screen itself stays wired for later. */
 const CREDITS_VISIBLE = false
+/** HUD labels for the three camera rigs, in the same order as CAMS in race.ts. */
+const CAM_LABELS = ['PERSEGUIÇÃO', 'CAPÔ', 'CINEMA']
 type Mode = { kind: 'champ' } | { kind: 'free'; track: string }
 type Result = { name: string; id: string; isPlayer: boolean; pos: number; time: number; best: number; destroyed: boolean; points: number; color: number }
 
@@ -93,6 +95,7 @@ export class App {
     this.input.autoThrottle = this.save.data.autoThrottle
     this.applyAudio()
     this.hud.pauseButton.addEventListener('click', () => this.pause())
+    this.hud.camButton.addEventListener('click', () => this.cycleCamera())
     this.panel.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')
       if (!b || b.hasAttribute('disabled')) return
@@ -202,6 +205,7 @@ export class App {
     const r = new Race(this.lib, def, this.setups(d.car, round, free), { laps: LAPS, demo: false, quality: d.quality, reducedMotion: d.reducedMotion }, this.audio)
     // Camera rig survives the end of a race and every new start uses the last one chosen.
     r.camMode = d.camMode
+    this.hud.setCamMode(r.camMode)
     this.setRace(r)
     this.hud.setTrack(r)
     this.finishTimer = -1
@@ -216,10 +220,7 @@ export class App {
     const inp = this.input
     if (this.screen === 'race') {
       if (inp.consume('pause') || inp.consume('back')) this.pause()
-      if (inp.consume('camera') && this.race) {
-        this.race.camMode = (this.race.camMode + 1) % 3
-        this.save.update({ camMode: this.race.camMode })
-      }
+      if (inp.consume('camera')) this.cycleCamera()
       if (inp.consume('respawn')) this.race?.respawnPlayer()
     } else {
       // menu navigation
@@ -300,6 +301,14 @@ export class App {
     this.renderer.render(this.race.scene, this.race.camera)
   }
 
+  /** Cycle the three camera rigs from the keyboard (C) or the in-race HUD button; the choice persists. */
+  private cycleCamera(): void {
+    if (!this.race || this.screen !== 'race') return
+    this.race.camMode = (this.race.camMode + 1) % 3
+    this.save.update({ camMode: this.race.camMode })
+    this.hud.setCamMode(this.race.camMode)
+    this.hud.toast(`CÂMERA ${CAM_LABELS[this.race.camMode]}`, 1.2)
+  }
   private pause(): void {
     if (this.screen !== 'race') return
     this.audio.setEngine(null)

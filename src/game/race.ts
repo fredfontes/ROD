@@ -20,6 +20,32 @@ const CAMS = [
 ]
 
 /**
+ * A portrait phone keeps the same vertical fov but loses most of the horizontal view, so the rig
+ * widens vertically and steps back. The compensation is capped: past ~100° the projection turns
+ * fisheye and the car reads worse than a narrow view.
+ */
+export function portraitFov(base: number, aspect: number): number {
+  if (!(aspect < 1)) return base
+  const extra = Math.min(21, (1 / Math.max(0.42, aspect) - 1) * 21)
+  return Math.min(104, base + extra)
+}
+
+/** Camera distance: portrait pulls back so the road edges stay inside the frame. */
+export function portraitDist(base: number, aspect: number): number {
+  return aspect < 1 ? base * 1.12 : base
+}
+
+/** Look-ahead distance: portrait aims further down the road, which also tilts the horizon up. */
+export function portraitAhead(base: number, aspect: number): number {
+  return aspect < 1 ? base * 1.6 : base
+}
+
+/** Look-at height: portrait aims lower so the tall frame is filled with road instead of sky. */
+export function portraitLook(base: number, aspect: number): number {
+  return aspect < 1 ? base * 0.82 : base
+}
+
+/**
  * A live race: owns the RaceSim, the scene and its views. `step` runs the fixed-rate simulation,
  * `render` interpolates and draws. In demo mode every car (including slot 0) is AI driven and the
  * camera tours the field for the title screen background.
@@ -268,6 +294,8 @@ export class Race {
     const view = this.views.find(v => v.car === target)!
     const c = target
     const cam = CAMS[this.opts.demo ? 2 : this.camMode]
+    const aspect = this.camera.aspect
+    const dist = portraitDist(cam.dist, aspect)
     const root = view.m.root
     const h = root.rotation.y
     // follow the direction of travel a little when sliding
@@ -277,14 +305,15 @@ export class Race {
     const ch = h + d * 0.35
     const fx = Math.sin(ch)
     const fz = Math.cos(ch)
-    const want = new THREE.Vector3(root.position.x - fx * cam.dist, root.position.y + cam.height, root.position.z - fz * cam.dist)
+    const want = new THREE.Vector3(root.position.x - fx * dist, root.position.y + cam.height, root.position.z - fz * dist)
     if (this.opts.demo) {
       const a = this.sim.time * 0.15
       want.set(root.position.x + Math.sin(a + h) * 11 - fx * 4, root.position.y + 4.2, root.position.z + Math.cos(a + h) * 11 - fz * 4)
     }
     const ground = this.sim.track.heightAt(c.path, c.s, c.lat)
     want.y = Math.max(want.y, ground + 1.2)
-    const look = new THREE.Vector3(root.position.x + fx * 4, root.position.y + cam.look, root.position.z + fz * 4)
+    const ahead = portraitAhead(4, aspect)
+    const look = new THREE.Vector3(root.position.x + fx * ahead, root.position.y + portraitLook(cam.look, aspect), root.position.z + fz * ahead)
     if (!this.camInit) {
       this.camPos.copy(want)
       this.camLook.copy(look)
@@ -295,7 +324,7 @@ export class Race {
     // keep close distance stable at high speed
     const off = new THREE.Vector3().subVectors(this.camPos, root.position)
     off.y = 0
-    const maxD = cam.dist * 1.25
+    const maxD = dist * 1.25
     if (off.length() > maxD) {
       off.setLength(maxD)
       this.camPos.x = root.position.x + off.x
@@ -310,7 +339,7 @@ export class Race {
     }
     this.shake = Math.max(0, this.shake - dt * 2.2)
     this.camera.lookAt(this.camLook)
-    const fov = cam.fov + Math.min(16, c.speed * 0.2) + (c.nitroOn ? 6 : 0)
+    const fov = Math.min(112, portraitFov(cam.fov, aspect) + Math.min(16, c.speed * 0.2) + (c.nitroOn ? 6 : 0))
     this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 4)
     this.camera.updateProjectionMatrix()
     // sun + shadow box follow the focus car

@@ -27,6 +27,7 @@ export class Hud {
       </div>
       <ol class="hud-list" data-h="list"></ol>
       <canvas class="minimap" width="200" height="200"></canvas>
+      <button class="hud-cam" data-h="cam" aria-label="Trocar câmera"><svg viewBox="0 0 24 24"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.9l1.2-2h6.8l1.2 2h1.9A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5v-8Zm9 1.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6Z"/></svg><b data-h="camnum">1</b></button>
       <button class="hud-pause" aria-label="Pausar"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></button>
       <div class="hud-br">
         <div class="speed"><b data-h="speed">0</b><small>KM/H</small></div>
@@ -42,6 +43,16 @@ export class Hud {
   }
   get pauseButton(): HTMLButtonElement {
     return this.q('.hud-pause')
+  }
+  get camButton(): HTMLButtonElement {
+    return this.q('.hud-cam')
+  }
+  /** Reflect the active camera rig on the HUD button (1..3, mirroring the cycle). */
+  setCamMode(mode: number): void {
+    const btn = this.q<HTMLButtonElement>('.hud-cam')
+    btn.dataset.mode = String(mode)
+    btn.setAttribute('aria-label', `Trocar câmera (atual ${mode + 1} de 3)`)
+    this.set('camnum', String(mode + 1))
   }
   show(on: boolean): void {
     this.el.classList.toggle('hidden', !on)

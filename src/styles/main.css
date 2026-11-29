@@ -136,9 +136,15 @@ input[type='range']:focus-visible { outline: 2px solid var(--accent); }
 .hud-list li.out { opacity: 0.5; }
 .hud-list em { font-style: normal; color: var(--muted); font-size: 11px; margin-left: 4px; }
 .dot { width: 9px; height: 9px; }
-.minimap { position: absolute; top: calc(14px + var(--safe-t)); right: calc(70px + var(--safe-r)); width: clamp(120px, 15vw, 180px); height: auto; aspect-ratio: 1; opacity: 0.92; }
-.hud-pause { position: absolute; top: calc(14px + var(--safe-t)); right: calc(14px + var(--safe-r)); width: 46px; height: 46px; pointer-events: auto; background: rgba(0, 0, 0, 0.45); border: 1px solid var(--line); cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.hud-pause svg { width: 22px; height: 22px; fill: var(--text); }
+.minimap { position: absolute; top: calc(14px + var(--safe-t)); right: calc(122px + var(--safe-r)); width: clamp(120px, 15vw, 180px); height: auto; aspect-ratio: 1; opacity: 0.92; }
+.hud-pause, .hud-cam { position: absolute; top: calc(14px + var(--safe-t)); width: 46px; height: 46px; pointer-events: auto; background: rgba(0, 0, 0, 0.45); border: 1px solid var(--line); cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text); }
+.hud-pause { right: calc(14px + var(--safe-r)); }
+.hud-cam { right: calc(68px + var(--safe-r)); }
+.hud-pause svg, .hud-cam svg { width: 22px; height: 22px; fill: var(--text); }
+.hud-cam b { position: absolute; right: 4px; bottom: 2px; font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 0; }
+.hud-cam:active { background: linear-gradient(120deg, rgba(255,43,214,.35), rgba(135,59,255,.35)); }
+.hud-cam[data-mode='1'] { border-color: rgba(255, 43, 214, 0.7); }
+.hud-cam[data-mode='2'] { border-color: rgba(135, 59, 255, 0.8); }
 .hud-br { position: absolute; right: calc(18px + var(--safe-r)); bottom: calc(18px + var(--safe-b)); width: min(260px, 40vw); text-align: right; }
 .speed { line-height: 1; }
 .speed b { font-size: clamp(44px, 6vw, 64px); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -200,6 +206,29 @@ input[type='range']:focus-visible { outline: 2px solid var(--accent); }
   .screen.s-cars .card, .screen.s-garage .card { max-height: 100%; }
   .tbtn { width: 66px; height: 66px; }
   .hud-center { top: 22%; }
+}
+/* Portrait phones: the shell follows the device, so stack the top-right controls and keep the
+   speed/nitro block clear of the touch buttons. */
+@media (orientation: portrait) {
+  .hud-pause { right: calc(12px + var(--safe-r)); }
+  .hud-cam { right: calc(12px + var(--safe-r)); top: calc(66px + var(--safe-t)); }
+  .minimap { right: calc(12px + var(--safe-r)); top: calc(118px + var(--safe-t)); width: clamp(88px, 26vw, 128px); }
+  .hud-tl { font-size: 13px; }
+  .hud-tl .pos span { font-size: 34px; }
+  .hud-br { right: calc(14px + var(--safe-r)); width: min(230px, 56vw); }
+  .speed b { font-size: clamp(34px, 9vw, 46px); }
+  .hud-feed { bottom: calc(150px + var(--safe-b)); }
+  .hud-center { font-size: clamp(64px, 20vw, 120px); top: 26%; }
+  .hud-toast { top: 15%; font-size: clamp(18px, 5.2vw, 26px); }
+  .hud-warn { top: 38%; font-size: clamp(18px, 5vw, 28px); }
+  #ui:has(.touch:not(.hidden)) .hud-br { bottom: calc(146px + var(--safe-b)); }
+  .touch-l { left: calc(12px + var(--safe-l)); }
+  .touch-r { right: calc(12px + var(--safe-r)); }
+  .tbtn { width: 70px; height: 70px; }
+  .tbtn.gas { width: 78px; height: 88px; }
+  .touch:not(.auto) .touch-r { grid-template-columns: 62px 78px; grid-template-rows: 52px 52px; }
+  .touch:not(.auto) .tbtn.gas { height: 114px; }
+  .title-wrap { padding: 0 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .btn, .toggle i::after { transition: none; }

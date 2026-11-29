@@ -41,6 +41,13 @@ export class Renderer {
     this.gl.shadowMap.type = THREE.PCFSoftShadowMap
     this.applyQuality(quality)
     window.addEventListener('resize', () => this.resize())
+    // Rotating a phone settles its viewport a frame or two after the event, and some Android
+    // shells only report the change through the visual viewport.
+    window.addEventListener('orientationchange', () => {
+      this.resize()
+      setTimeout(() => this.resize(), 180)
+    })
+    window.visualViewport?.addEventListener('resize', () => this.resize())
   }
 
   get shadowMapSize(): number {
