@@ -29,6 +29,7 @@ async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement
   const app = new App(canvas, lib, audio)
   app.start()
+  window.addEventListener('rod:installable', () => app.onInstallable())
   const el = document.getElementById('boot')
   if (el) {
     el.classList.add('done')
@@ -41,3 +42,10 @@ boot().catch(err => {
   const label = document.querySelector<HTMLElement>('#boot .boot-pct')
   if (label) label.textContent = 'Falha ao carregar. Recarregue a página.'
 })
+
+// PWA: keep the game playable offline after the first visit.
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => undefined)
+  })
+}

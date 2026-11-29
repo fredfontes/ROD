@@ -1,0 +1,25 @@
+{
+  "id": "/ROD/",
+  "name": "ROD: Race of Dystopia",
+  "short_name": "ROD",
+  "description": "Corrida arcade pós-apocalíptica em 3D: monte um carro de sucata, sobreviva a prensas, barris e lixo tóxico e vença o campeonato pela última vaga na nave de resgate.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone", "minimal-ui"],
+  "orientation": "landscape",
+  "background_color": "#140e18",
+  "theme_color": "#140e18",
+  "categories": ["games", "racing", "entertainment"],
+  "icons": [
+    { "src": "./assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "./assets/icons/screenshot-race.png", "sizes": "1200x750", "type": "image/png", "form_factor": "wide", "label": "Disputa na pista do Poço 7" }
+  ],
+  "prefer_related_applications": false
+}

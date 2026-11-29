@@ -206,6 +206,13 @@
       "assetType": "image",
       "groupId": "share"
     },
+    "assets/share/logo.png": {
+      "path": "/manus-storage/game/sha256/41eec432b3cef5e2a4c373583bca395355c489de0401d4891debaa3ad8a77179.png",
+      "sha256": "sha256:41eec432b3cef5e2a4c373583bca395355c489de0401d4891debaa3ad8a77179",
+      "size": 235954,
+      "assetType": "image",
+      "groupId": "share"
+    },
     "assets/share/og-orange.png": {
       "path": "/manus-storage/game/sha256/486ae854ac671ac7d66de894e9373510252b969687a512a53e4264b6f843d30e.png",
       "sha256": "sha256:486ae854ac671ac7d66de894e9373510252b969687a512a53e4264b6f843d30e",
@@ -214,9 +221,9 @@
       "groupId": "share"
     },
     "assets/share/og.png": {
-      "path": "/manus-storage/game/sha256/6a994cd69006a70f86fb39433bbb16aaa46c2cea5151d9cdb6e366e1a09c7d9a.png",
-      "sha256": "sha256:6a994cd69006a70f86fb39433bbb16aaa46c2cea5151d9cdb6e366e1a09c7d9a",
-      "size": 1498903,
+      "path": "/manus-storage/game/sha256/273c47783e481fb03e120d5a358c2b68349d20a0084543eee0e9722e1fefac17.png",
+      "sha256": "sha256:273c47783e481fb03e120d5a358c2b68349d20a0084543eee0e9722e1fefac17",
+      "size": 1492790,
       "assetType": "image",
       "groupId": "share"
     }

@@ -188,58 +188,91 @@ function fitLamps(
   body.updateMatrixWorld(true)
   const box = new THREE.Box3().setFromObject(body)
   const size = box.getSize(new THREE.Vector3())
-  const y = box.min.y + size.y * 0.42
   const lampW = Math.max(0.22, size.x * 0.16)
   const lampH = Math.max(0.1, size.y * 0.09)
-  const zFront = box.max.z - size.z * 0.02
   const zRear = box.min.z + size.z * 0.02
-  const roofY = box.max.y - size.y * 0.06
-  const noseY = box.min.y + size.y * 0.16
-  let beamY = y + 0.1
-  let beamZ = zFront
+
+  /** Round lamp: a short cylinder with the cap facing forward. */
+  const roundLamp = (radius: number, depth = 0.09): THREE.BufferGeometry => {
+    const g = new THREE.CylinderGeometry(radius, radius, depth, 16)
+    g.rotateX(Math.PI / 2)
+    return g
+  }
+  /** Front-most bodywork at (x, y): keeps the lamps flush with the nose instead of floating. */
+  const frontPoint = (x: number, y: number): number => {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, box.max.z + size.z * 0.5), new THREE.Vector3(0, 0, -1), 0, size.z * 2)
+    const hit = ray.intersectObject(body, true)[0]
+    return hit ? hit.point.z : box.max.z
+  }
+  /** Top surface above (x, z): plants a lamp on a cage tube or on a hood. */
+  const topPoint = (x: number, z: number): number | null => {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, box.max.y + size.y * 0.5, z), new THREE.Vector3(0, -1, 0), 0, size.y * 2)
+    const hit = ray.intersectObject(body, true)[0]
+    return hit ? hit.point.y : null
+  }
+
+  /** Per-car tweaks for the standard front pair. */
+  const PAIR: Partial<Record<CarId, { lat: number; yFrac?: number; round?: boolean; scale?: number; inset?: number; forward?: boolean }>> = {
+    marimbondo: { lat: 0.16, round: true, scale: 0.6, forward: true },
+    caldeira: { lat: 0.21, round: true },
+    tatu: { lat: 0.3, yFrac: 0.45, round: true, inset: 0.12 },
+    mamute: { lat: 0.24, forward: true },
+  }
+
+  let beamY = box.min.y + size.y * 0.42
+  let beamZ = box.max.z
+
   if (id === 'rato') {
-    // Trail-light bar across the top of the cage: a row of small lamps following the roof line.
-    const count = 4
-    for (let i = 0; i < count; i++) {
-      const t = i / (count - 1) - 0.5
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(lampW * 0.62, lampH * 0.85, 0.09), frontMat)
-      lamp.position.set(t * size.x * 0.72, roofY, zFront - size.z * 0.06)
+    // Round lamps on top of the cage: walk back from the nose until the roof tube is found,
+    // so the pair always lands on the cage instead of hanging in the air.
+    const x = size.x * 0.19
+    let z = box.max.z - size.z * 0.24
+    let yy = box.max.y - size.y * 0.08
+    for (let i = 0; i < 18; i++) {
+      const zz = box.max.z - size.z * (0.08 + i * 0.035)
+      const top = topPoint(x, zz)
+      if (top !== null && top > box.min.y + size.y * 0.6) {
+        z = zz
+        yy = top + lampH * 0.35
+        break
+      }
+    }
+    for (const sx of [-1, 1]) {
+      const lamp = new THREE.Mesh(roundLamp(lampH * 0.6), frontMat)
+      lamp.position.set(sx * x, yy, z + 0.02)
       lamp.castShadow = false
       body.add(lamp)
+      if (sx === 1) { beamY = yy; beamZ = z + 0.02 }
     }
-    beamY = roofY
-    beamZ = zFront - size.z * 0.04
   } else if (id === 'agulha') {
     // A single low lamp on the very tip of the nose, like a rocket's landing light.
+    const noseY = box.min.y + size.y * 0.16
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(lampW * 0.9, lampH * 0.9, 0.1), frontMat)
-    lamp.position.set(0, noseY, zFront + size.z * 0.01)
+    lamp.position.set(0, noseY, box.max.z + size.z * 0.01)
     lamp.castShadow = false
     body.add(lamp)
     beamY = noseY
-    beamZ = zFront + size.z * 0.02
-  } else if (id === 'tatu') {
-    // The plow sticks far ahead of the hull: keep the pair on the front plate, behind the blade.
-    const plateY = box.min.y + size.y * 0.5
-    for (const sx of [-1, 1]) {
-      const front = new THREE.Mesh(new THREE.BoxGeometry(lampW * 0.8, lampH * 0.9, 0.07), frontMat)
-      front.position.set(sx * size.x * 0.3, plateY, zFront - size.z * 0.13)
-      front.castShadow = false
-      body.add(front)
-    }
-    beamY = plateY
-    beamZ = zFront - size.z * 0.12
+    beamZ = box.max.z + size.z * 0.02
   } else {
+    const cfg = (id && PAIR[id]) || { lat: 0.31 }
+    const yy = box.min.y + size.y * (cfg.yFrac ?? 0.42)
     for (const sx of [-1, 1]) {
-      const front = new THREE.Mesh(new THREE.BoxGeometry(lampW, lampH, 0.07), frontMat)
-      front.position.set(sx * size.x * 0.31, y, zFront)
-      front.castShadow = false
-      body.add(front)
+      const x = sx * size.x * cfg.lat
+      let z = frontPoint(x, yy)
+      if (cfg.forward) z = Math.max(z, box.max.z - size.z * 0.02)
+      else if (cfg.inset) z -= size.z * cfg.inset
+      const geo = cfg.round ? roundLamp(lampH * 0.62 * (cfg.scale ?? 1)) : new THREE.BoxGeometry(lampW, lampH, 0.07)
+      const lamp = new THREE.Mesh(geo, frontMat)
+      lamp.position.set(x, yy, z)
+      lamp.castShadow = false
+      body.add(lamp)
+      if (sx === 1) { beamY = yy; beamZ = z }
     }
   }
   if (TAILLIGHTS_ENABLED) {
     for (const sx of [-1, 1]) {
       const rear = new THREE.Mesh(new THREE.BoxGeometry(lampW * 1.1, lampH, 0.07), rearMat)
-      rear.position.set(sx * size.x * 0.32, y * 0.94, zRear)
+      rear.position.set(sx * size.x * 0.32, box.min.y + size.y * 0.4, zRear)
       rear.castShadow = false
       body.add(rear)
     }

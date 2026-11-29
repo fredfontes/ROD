@@ -36,3 +36,5 @@ shots/
 /assets/models/cars/cegonha.glb
 /assets/models/cars/marimbondo.glb
 /assets/models/cars/tatu.glb
+# Assets restored from assets.lock.json
+/assets/share/logo.png

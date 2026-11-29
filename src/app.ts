@@ -21,6 +21,14 @@ type Result = { name: string; id: string; isPlayer: boolean; pos: number; time: 
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+/** Captured `beforeinstallprompt` event, when the browser offers the PWA install. */
+let installPrompt: (Event & { prompt: () => Promise<void> }) | null = null
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault()
+  installPrompt = event as Event & { prompt: () => Promise<void> }
+  window.dispatchEvent(new CustomEvent('rod:installable'))
+})
+
 const nameOf = (id: string) => (id === PLAYER_ID ? 'Você' : (RIVALS.find(r => r.id === id)?.name ?? id))
 const colorOf = (id: string, car: CarId) => (id === PLAYER_ID ? carById(car).style.color : (RIVALS.find(r => r.id === id)?.color ?? 0x888888))
 
@@ -332,14 +340,14 @@ export class App {
           <h2>O último assento</h2>
           <p>O planeta minerador <b>Kessler-9</b> caiu quando um vírus escapou do fundo do Poço 7. A evacuação levou quase todos.</p>
           <p>Restou uma nave de resgate com <b>um único assento livre</b>. Os sobreviventes transformaram sucata em máquinas de corrida e marcaram um campeonato mortal nas pistas abandonadas.</p>
-          <p>Quatro etapas. Oito pilotos, oito máquinas diferentes. Quem somar mais pontos embarca. O resto fica para trás.</p>
+          <p>Doze etapas. Oito pilotos, oito máquinas diferentes. Quem somar mais pontos embarca. O resto fica para trás.</p>
           <div class="row"><button class="btn primary" data-act="intro-ok">Entendido</button></div>
         </div>`
         this.backAction = () => this.act('intro-ok')
         break
       case 'title':
         html = `<div class="title-wrap">
-          <h1 class="logo"><span>ROD</span><small>RACE OF DYSTOPIA</small></h1>
+          <h1 class="logo"><img class="logo-img" src="./assets/share/logo.png" alt="ROD: Race of Dystopia" /></h1>
           <nav class="menu">
             <button class="btn primary" data-act="champ">${ch?.active && !ch.finished ? 'Continuar campeonato' : 'Campeonato'}</button>
             <button class="btn" data-act="free">Corrida livre</button>
@@ -347,6 +355,7 @@ export class App {
             <button class="btn" data-act="settings">Configurações</button>
             <button class="btn ghost" data-act="story">História</button>
             <button class="btn ghost" data-act="credits">Créditos</button>
+            ${installPrompt ? '<button class="btn ghost" data-act="install">Instalar app</button>' : ''}
           </nav>
           <div class="hint">${this.coarse ? 'Toque para escolher' : 'Setas / WASD para navegar &middot; Enter para confirmar &middot; Controle compatível'}</div>
           ${d.championsWon ? `<div class="badge">Campeonatos vencidos: ${d.championsWon}</div>` : ''}
@@ -356,7 +365,7 @@ export class App {
         if (!ch || !ch.active || ch.finished) {
           html = `<div class="card">
             <h2>Campeonato pela vaga de resgate</h2>
-            <p>Quatro etapas em pistas abandonadas. Pontos por etapa: 12, 8, 6, 5, 4, 3, 2, 1. Veículo destruído não pontua.</p>
+            <p>Doze etapas em doze circuitos abandonados. Pontos por etapa: 12, 8, 6, 5, 4, 3, 2, 1. Veículo destruído não pontua.</p>
             <p>Os rivais ficam mais rápidos a cada etapa. Gaste a sucata ganha na garagem entre as corridas.</p>
             <p class="muted">Carro atual: <b>${carById(d.car).name}</b></p>
             <div class="row"><button class="btn primary" data-act="champ-new">Começar</button><button class="btn" data-act="cars">Trocar carro</button><button class="btn ghost" data-act="title">Voltar</button></div>
@@ -541,11 +550,21 @@ export class App {
     if (commit) this.save.update({ [key]: v })
   }
 
+  /** Re-render the menu when the browser announces the app can be installed. */
+  onInstallable = (): void => {
+    if (this.screen === 'title') this.show('title')
+  }
+
   private act(a: string, arg?: string): void {
     const d = this.save.data
     switch (a) {
       case 'intro-ok':
         this.save.update({ seenIntro: true })
+        this.show('title')
+        break
+      case 'install':
+        installPrompt?.prompt().catch(() => undefined)
+        installPrompt = null
         this.show('title')
         break
       case 'story':

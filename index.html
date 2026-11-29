@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#140e18" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ROD" />
+    <meta name="application-name" content="ROD: Race of Dystopia" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
     <meta name="description" content="ROD: Race of Dystopia — corrida arcade pós-apocalíptica no navegador. Vença o campeonato e garanta o último assento da nave de resgate." />
     <title>ROD: Race of Dystopia</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -13,9 +22,7 @@
       html, body { margin: 0; height: 100%; background: #140e18; }
       #boot { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(ellipse at center, #2a1533 0%, #140e18 66%); color: #f2e8f5; font-family: 'Oxanium', 'Rajdhani', system-ui, sans-serif; transition: opacity .5s; }
       #boot.done { opacity: 0; pointer-events: none; }
-      #boot img { width: 56px; height: 56px; }
-      #boot .boot-title { font-weight: 800; font-size: clamp(40px, 9vw, 84px); letter-spacing: .12em; color: #ff2bd6; line-height: 1; text-shadow: 0 0 24px rgba(255,43,214,.55); }
-      #boot .boot-sub { letter-spacing: .4em; font-size: 13px; color: #c4b2cf; margin-top: -8px; }
+      #boot img.boot-logo { width: min(360px, 62vw); height: auto; filter: drop-shadow(0 0 26px rgba(255,43,214,.45)); }
       #boot .boot-bar { width: min(320px, 70vw); height: 10px; background: #2a1d33; border: 1px solid #ff2bd6; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
       #boot .boot-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #bd17a0, #ff2bd6, #ff9bed); box-shadow: 0 0 12px #ff2bd6; transition: width .15s; }
       #boot .boot-pct { font-size: 13px; color: #c4b2cf; min-height: 1em; }
@@ -25,9 +32,7 @@
     <canvas id="game"></canvas>
     <div id="ui"></div>
     <div id="boot">
-      <img src="./favicon.svg" alt="" />
-      <div class="boot-title">ROD</div>
-      <div class="boot-sub">RACE OF DYSTOPIA</div>
+      <img class="boot-logo" src="./assets/share/logo.png" alt="ROD: Race of Dystopia" />
       <div class="boot-bar"><i></i></div>
       <div class="boot-pct">0%</div>
     </div>

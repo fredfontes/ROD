@@ -170,7 +170,7 @@ export type TrackDef = {
 const row = (type: PickupDef['type'][], path: number, at: number, spread = 5): PickupDef[] =>
   type.map((t, i) => ({ type: t, path, at, lat: (i - (type.length - 1) / 2) * spread }))
 
-export const TRACKS: TrackDef[] = [
+const TRACK_DEFS: TrackDef[] = [
   {
     id: 'poco7', name: 'Poço 7', subtitle: 'Mina de Cobalto Abandonada',
     story: 'Onde o vírus escapou. Túneis escuros, sondas de perfuração e caminhões de minério largados no caminho.',
@@ -219,6 +219,113 @@ export const TRACKS: TrackDef[] = [
     tunnels: [],
     props: 'launch',
   },
+  {
+    id: 'poco7b', name: 'Galeria 12', subtitle: 'Galeria Inundada do Nível 12',
+    story: 'A água da mina subiu e cobriu a galeria. A pista serpenteia entre bombas mortas e cabos pendurados.',
+    theme: { sky: [0x2a1f1c, 0xa9764a], fog: 0x73513c, fogDensity: 0.0016, sun: 0xffbf88, sunIntensity: 2.4, hemi: [0xd2a077, 0x352720, 1.05], ground: 'ground', groundTint: 0x94795d, barrier: 'concrete', accent: 0xffb03a, mountains: 0x483025 },
+    radius: 190, harmonics: [[0.22, 2, 1.15], [0.12, 3, 2.5], [0.05, 6, 0.8]], heights: [[5, 2, 1.4], [2.5, 3, 0.3]], width: 17,
+    branches: [{ from: 0.2, to: 0.34, inward: true, label: 'Galeria Alagada' }, { from: 0.62, to: 0.77, offset: 34, inward: false, rise: 3, label: 'Desvio do Elevador' }],
+    ramps: [{ path: 0, at: 0.08, len: 12, h: 2.2, lat: [-8, 8] }, { path: 1, at: 0.45, len: 12, h: 2, lat: [-7, 7] }, { path: 2, at: 0.5, len: 12, h: 2.2, lat: [-7, 7] }],
+    hazards: [{ type: 'puddle', path: 0, at: 0.18, lat: -3, r: 5 }, { type: 'barrels', path: 1, at: 0.35, lat: 2 }, { type: 'crusher', at: 0.55, period: 4.1 }, { type: 'puddle', path: 0, at: 0.86, lat: 3, r: 4.5 }],
+    pickups: [...row(['nitro', 'scrap', 'repair'], 0, 0.12), ...row(['scrap', 'nitro'], 1, 0.5), ...row(['repair', 'scrap'], 2, 0.55), ...row(['nitro', 'scrap', 'nitro'], 0, 0.92)],
+    tunnels: [[0.44, 0.52]],
+    props: 'mine',
+  },
+  {
+    id: 'poco7c', name: 'Poço Sem Fundo', subtitle: 'Elevador de Carga 4',
+    story: 'O anel superior do poço: trilhos do elevador, guinchos travados e um vão que ninguém mediu.',
+    theme: { sky: [0x241a17, 0x9e6a3e], fog: 0x6b4a33, fogDensity: 0.0017, sun: 0xffb47a, sunIntensity: 2.3, hemi: [0xc99768, 0x2e211b, 1.0], ground: 'ground', groundTint: 0x8d7052, barrier: 'metal', accent: 0xffa030, mountains: 0x3f2a1f },
+    radius: 208, harmonics: [[0.28, 3, 0.4], [0.09, 2, 2.8], [0.06, 4, 1.1]], heights: [[4.5, 3, 2.2], [2, 2, 0.6]], width: 18,
+    branches: [{ from: 0.46, to: 0.6, offset: 32, inward: false, rise: 4, label: 'Rampa do Guincho' }],
+    ramps: [{ path: 0, at: 0.28, len: 13, h: 2.5, lat: [-9, 9] }, { path: 1, at: 0.4, len: 12, h: 2, lat: [-7.5, 7.5] }, { path: 0, at: 0.8, len: 12, h: 2.1, lat: [-8, 0] }],
+    hazards: [{ type: 'crusher', at: 0.14, period: 4.2 }, { type: 'barrels', path: 0, at: 0.36, lat: 3 }, { type: 'puddle', path: 1, at: 0.3, lat: 0, r: 4.5 }, { type: 'barrels', path: 0, at: 0.7, lat: -3 }],
+    pickups: [...row(['scrap', 'nitro', 'scrap'], 0, 0.06), ...row(['repair', 'nitro'], 1, 0.55), ...row(['scrap', 'repair', 'scrap'], 0, 0.64), ...row(['nitro', 'repair'], 0, 0.95)],
+    tunnels: [[0.24, 0.32]],
+    props: 'mine',
+  },
+  {
+    id: 'refinariab', name: 'Bacia de Decantação', subtitle: 'Setor de Lodo Ácido',
+    story: 'As bacias transbordaram e o lodo tomou a pista. Cada poça come pneu, cada barril come chapa.',
+    theme: { sky: [0x1c2a20, 0x6f8a4f], fog: 0x4f6541, fogDensity: 0.0027, sun: 0xd8ee9f, sunIntensity: 2.05, hemi: [0xa6c47a, 0x1a2317, 1.0], ground: 'rust', groundTint: 0x5f6845, barrier: 'metal', accent: 0x8dff46, mountains: 0x2b3725 },
+    radius: 198, harmonics: [[0.2, 3, 2.1], [0.15, 2, 0.4], [0.05, 5, 1.8]], heights: [[4, 3, 2.4], [3, 1, 1.2]], width: 16,
+    branches: [{ from: 0.12, to: 0.28, inward: true, label: 'Canal de Lodo' }, { from: 0.64, to: 0.8, offset: 36, inward: false, rise: 4, label: 'Passarela dos Dutos' }],
+    ramps: [{ path: 0, at: 0.36, len: 12, h: 2.1, lat: [-8, 8] }, { path: 1, at: 0.42, len: 12, h: 1.9, lat: [-7, 7] }, { path: 2, at: 0.48, len: 12, h: 2.3, lat: [-7, 7] }],
+    hazards: [{ type: 'puddle', path: 0, at: 0.08, lat: 3, r: 5 }, { type: 'puddle', path: 1, at: 0.5, lat: 0, r: 5.5 }, { type: 'barrels', path: 0, at: 0.44, lat: -3 }, { type: 'crusher', at: 0.72, period: 4.4 }, { type: 'puddle', path: 2, at: 0.4, lat: 2, r: 4.5 }],
+    pickups: [...row(['repair', 'scrap', 'nitro'], 0, 0.04), ...row(['nitro', 'repair'], 1, 0.55), ...row(['scrap', 'scrap'], 2, 0.6), ...row(['repair', 'nitro', 'scrap'], 0, 0.9)],
+    tunnels: [],
+    props: 'refinery',
+  },
+  {
+    id: 'refinariac', name: 'Dutos Gêmeos', subtitle: 'Corredor de Tubulações',
+    story: 'Dois dutos gigantes cruzam a pista como pórticos. Embaixo deles, a sucata virou barricada.',
+    theme: { sky: [0x18241f, 0x5f7a55], fog: 0x46603f, fogDensity: 0.0025, sun: 0xcfeaa0, sunIntensity: 2.15, hemi: [0x9fbf7c, 0x18211a, 1.05], ground: 'concrete', groundTint: 0x606a52, barrier: 'concrete', accent: 0x7dff3a, mountains: 0x26311f },
+    radius: 222, harmonics: [[0.17, 2, 2.2], [0.13, 4, 0.9], [0.05, 3, 1.5]], heights: [[5, 2, 0.7], [2.5, 4, 2.6]], width: 17,
+    branches: [{ from: 0.3, to: 0.44, offset: 34, inward: false, rise: 3, label: 'Vão dos Dutos' }, { from: 0.7, to: 0.84, offset: 38, inward: false, rise: 5, label: 'Tubulação Elevada' }],
+    ramps: [{ path: 0, at: 0.2, len: 13, h: 2.4, lat: [-8.5, 8.5] }, { path: 2, at: 0.45, len: 12, h: 1.9, lat: [-7, 7] }, { path: 1, at: 0.4, len: 12, h: 2.2, lat: [-7, 7] }],
+    hazards: [{ type: 'crusher', at: 0.26, period: 3.9 }, { type: 'barrels', path: 0, at: 0.5, lat: 3 }, { type: 'puddle', path: 0, at: 0.66, lat: -3.5, r: 5 }, { type: 'barrels', path: 2, at: 0.28, lat: -2 }, { type: 'crusher', at: 0.88, period: 4.3 }],
+    pickups: [...row(['nitro', 'scrap'], 0, 0.1), ...row(['repair', 'scrap', 'repair'], 1, 0.62), ...row(['scrap', 'nitro'], 2, 0.58), ...row(['nitro', 'repair', 'scrap'], 0, 0.94)],
+    tunnels: [[0.34, 0.42]],
+    props: 'refinery',
+  },
+  {
+    id: 'fundicaob', name: 'Corredor das Panelas', subtitle: 'Setor de Vazamento',
+    story: 'Panelas de metal líquido penduradas no trilho. Uma delas tombou e virou forno no meio da curva.',
+    theme: { sky: [0x1b0e0b, 0x93331a], fog: 0x6f2d1a, fogDensity: 0.0031, sun: 0xff9a55, sunIntensity: 2.25, hemi: [0xff9464, 0x2b130d, 1.0], ground: 'rust', groundTint: 0x7d4b3b, barrier: 'rust', accent: 0xff6020, mountains: 0x2b1510 },
+    radius: 210, harmonics: [[0.26, 2, 0.6], [0.1, 4, 2.1], [0.06, 3, 1.2]], heights: [[6, 2, 1.1], [2.5, 5, 2.6]], width: 16,
+    branches: [{ from: 0.18, to: 0.32, offset: 34, inward: false, rise: 4, label: 'Calha de Vazamento' }, { from: 0.6, to: 0.74, offset: 36, inward: false, rise: 5, label: 'Trilho das Panelas' }],
+    ramps: [{ path: 0, at: 0.24, len: 13, h: 2.5, lat: [-8, 8] }, { path: 1, at: 0.45, len: 12, h: 2, lat: [-7, 7] }, { path: 2, at: 0.42, len: 12, h: 2.3, lat: [-7, 7] }],
+    hazards: [{ type: 'crusher', at: 0.16, period: 3.7 }, { type: 'crusher', at: 0.54, period: 4.1 }, { type: 'barrels', path: 0, at: 0.4, lat: -3 }, { type: 'puddle', path: 1, at: 0.35, lat: 2, r: 4.5 }, { type: 'barrels', path: 2, at: 0.3, lat: 2 }],
+    pickups: [...row(['repair', 'nitro', 'repair'], 0, 0.08), ...row(['scrap', 'nitro'], 1, 0.55), ...row(['repair', 'scrap', 'nitro'], 2, 0.5), ...row(['scrap', 'repair'], 0, 0.93)],
+    tunnels: [[0.68, 0.76]],
+    props: 'foundry',
+  },
+  {
+    id: 'fundicaoc', name: 'Escória Alta', subtitle: 'Terraço dos Altos-Fornos',
+    story: 'A pista sobe os terraços dos fornos. Escória escorre pelas calhas e o calor empena a lataria.',
+    theme: { sky: [0x160c0a, 0x7d2a16], fog: 0x5e2515, fogDensity: 0.0033, sun: 0xff8f4a, sunIntensity: 2.15, hemi: [0xff8a5a, 0x26100b, 0.98], ground: 'rust', groundTint: 0x74463a, barrier: 'metal', accent: 0xff5a1a, mountains: 0x25120e },
+    radius: 232, harmonics: [[0.2, 3, 1.4], [0.14, 2, 2.7], [0.05, 5, 0.5]], heights: [[5, 3, 2.2], [2.5, 2, 1.2]], width: 18,
+    branches: [{ from: 0.42, to: 0.56, offset: 36, inward: false, rise: 3, label: 'Calha Superior' }],
+    ramps: [{ path: 0, at: 0.12, len: 13, h: 2.6, lat: [-8, 8] }, { path: 1, at: 0.4, len: 12, h: 2, lat: [-7, 7] }, { path: 0, at: 0.7, len: 12, h: 2.2, lat: [-8.5, 0] }],
+    hazards: [{ type: 'crusher', at: 0.14, period: 4.6 }, { type: 'crusher', at: 0.72, period: 4.2 }, { type: 'barrels', path: 0, at: 0.6, lat: 3 }, { type: 'puddle', path: 0, at: 0.46, lat: -3, r: 4.5 }],
+    pickups: [...row(['nitro', 'scrap', 'repair'], 0, 0.05), ...row(['repair', 'nitro'], 1, 0.52), ...row(['scrap', 'scrap', 'nitro'], 0, 0.62), ...row(['repair', 'repair'], 0, 0.9)],
+    tunnels: [],
+    props: 'foundry',
+  },
+  {
+    id: 'plataformab', name: 'Pátio de Carga', subtitle: 'Zona de Abastecimento',
+    story: 'Contêineres empilhados até o céu e empilhadeiras abandonadas. A nave espera do outro lado do pátio.',
+    theme: { sky: [0x0f1628, 0x5f7194], fog: 0x3e4c6a, fogDensity: 0.0023, sun: 0xccdcff, sunIntensity: 2.35, hemi: [0xaabbdd, 0x191d26, 1.12], ground: 'concrete', groundTint: 0x8b9099, barrier: 'metal', accent: 0x46c8ff, mountains: 0x1d2334 },
+    radius: 205, harmonics: [[0.24, 2, 1.6], [0.11, 4, 0.3], [0.05, 3, 2.2]], heights: [[5, 2, 2.1], [2.5, 3, 0.8]], width: 18,
+    branches: [{ from: 0.16, to: 0.3, inward: true, label: 'Corredor de Contêineres' }, { from: 0.66, to: 0.8, offset: 36, inward: false, rise: 4, label: 'Rampa de Carga' }],
+    ramps: [{ path: 0, at: 0.34, len: 13, h: 2.3, lat: [-9, 9] }, { path: 1, at: 0.45, len: 12, h: 2, lat: [-7, 7] }, { path: 2, at: 0.45, len: 12, h: 2.2, lat: [-7, 7] }],
+    hazards: [{ type: 'crusher', at: 0.22, period: 4.2 }, { type: 'barrels', path: 0, at: 0.48, lat: 3 }, { type: 'barrels', path: 1, at: 0.3, lat: -2 }, { type: 'puddle', path: 0, at: 0.78, lat: -3, r: 4.5 }],
+    pickups: [...row(['scrap', 'nitro', 'scrap'], 0, 0.08), ...row(['repair', 'nitro'], 1, 0.55), ...row(['scrap', 'repair', 'scrap'], 2, 0.5), ...row(['nitro', 'scrap'], 0, 0.92)],
+    tunnels: [],
+    props: 'launch',
+  },
+  {
+    id: 'plataformac', name: 'Anel de Lançamento', subtitle: 'Anel Externo da Base',
+    story: 'O anel externo contorna a plataforma de lançamento. A cada volta a nave fica mais perto de subir.',
+    theme: { sky: [0x0b1222, 0x4f5f80], fog: 0x35425c, fogDensity: 0.0024, sun: 0xbfd2ff, sunIntensity: 2.25, hemi: [0x9fb2d6, 0x161a24, 1.15], ground: 'concrete', groundTint: 0x828892, barrier: 'concrete', accent: 0x46c8ff, mountains: 0x1a2030 },
+    radius: 238, harmonics: [[0.21, 3, 0.2], [0.12, 2, 1.9], [0.05, 6, 2.4]], heights: [[5.5, 2, 0.9], [3, 4, 2.4]], width: 17,
+    branches: [{ from: 0.36, to: 0.5, inward: true, label: 'Atalho do Hangar' }],
+    ramps: [{ path: 0, at: 0.06, len: 13, h: 2.4, lat: [-8.5, 8.5] }, { path: 1, at: 0.4, len: 12, h: 2.1, lat: [-7, 7] }, { path: 0, at: 0.74, len: 12, h: 2.2, lat: [-8.5, 0] }],
+    hazards: [{ type: 'crusher', at: 0.18, period: 3.8 }, { type: 'crusher', at: 0.58, period: 4.4 }, { type: 'barrels', path: 0, at: 0.42, lat: -3 }, { type: 'puddle', path: 1, at: 0.28, lat: 0, r: 5 }],
+    pickups: [...row(['nitro', 'repair', 'nitro'], 0, 0.04), ...row(['scrap', 'repair'], 1, 0.5), ...row(['repair', 'scrap', 'nitro'], 0, 0.64), ...row(['scrap', 'nitro'], 0, 0.94)],
+    tunnels: [[0.56, 0.64]],
+    props: 'launch',
+  },
 ]
+
+// Variant circuits reuse the theme of the track they were born from, so the 3D skybox,
+// fog and lighting of a category are identical across its three races.
+for (const def of TRACK_DEFS) {
+  const base = TRACK_DEFS.find(d => d.props === def.props)
+  if (base) def.theme = base.theme
+}
+
+/** Championship order: three circuits per theme, grouped, so each environment gets a mini-series. */
+const THEME_ORDER: TrackDef['props'][] = ['mine', 'refinery', 'foundry', 'launch']
+export const TRACKS: TrackDef[] = [...TRACK_DEFS].sort((a, b) => THEME_ORDER.indexOf(a.props) - THEME_ORDER.indexOf(b.props))
 
 export const trackById = (id: string): TrackDef => TRACKS.find(t => t.id === id) ?? TRACKS[0]

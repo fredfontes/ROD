@@ -50,7 +50,7 @@ describe('championship', () => {
     expect(ch.points[PLAYER_ID]).toBe(POINTS[0] * TRACKS.length)
     expect(ch.points.corvo).toBe(0)
     expect(standings(ch)[0].id).toBe(PLAYER_ID)
-    expect(ch.history[PLAYER_ID]).toEqual([1, 1, 1, 1])
+    expect(ch.history[PLAYER_ID]).toEqual(TRACKS.map(() => 1))
     expect(pointsFor(0, true)).toBe(0)
   })
 })
