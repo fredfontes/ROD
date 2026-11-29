@@ -104,3 +104,9 @@
 - [x] **Botão de trocar câmera ao lado do pause, dentro da corrida.**
   - Evidência: `Hud` ganhou `.hud-cam` (ícone de câmera + número da câmera atual) à esquerda do pause, e `App.cycleCamera()` centraliza a troca usada pelo botão e pela tecla C, persiste em `save.camMode` e mostra o toast "CÂMERA PERSEGUIÇÃO/CAPÔ/CINEMA". QA: clique levou `camMode` 0 → 1, `rod.save.camMode` virou 1 e o selo do botão foi para "2". Capturas `shots/v13/landscape-race.png`, `desktop-race.png`, `portrait-cam2.png`, `portrait-cam3.png`.
 - [x] **Validação.** `pnpm typecheck`, `pnpm test` (123 testes, 4 novos de câmera) e `pnpm smoke` verdes; sem erros de console nas capturas.
+
+## v0.14 — setas direcionais maiores nos controles touch
+
+- [x] **Ampliar igualmente os botões de esquerda/direita.** As duas setas eram pequenas em relação ao conjunto de aceleração/freio/nitro.
+  - Evidência: `.touch-l .tbtn` agora usa altura fixa de 114 px (a altura do botão alto de acelerador no modo manual) e largura adaptativa limitada; no retrato, cada seta mede até 88×114 px, lado a lado, com ícones de 44 px. Em telas mobile largas, cada botão usa `clamp(78px, 10vw, 92px)` × 114 px. O mesmo seletor vale quando `.touch.auto` esconde o botão Acel.; portanto, as setas mantêm o tamanho máximo no modo de aceleração automática.
+  - QA: captura `shots/v14/portrait-race.png` mostra as setas ampliadas no modo auto (sem botão Acel.), na mesma altura vertical do conjunto equivalente de comandos; `pnpm smoke` passou sem erros.
