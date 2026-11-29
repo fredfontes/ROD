@@ -33,5 +33,22 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # O Pages deste repositório ainda tem o build legado (branch main, raiz /)
+      # disparado no mesmo push; ele publica a raiz do repositório, sem o bundle.
+      # Esta pausa garante que o deploy do dist seja o último a valer.
+      - name: Aguardar build legado do Pages
+        run: sleep 75
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verificar publicação
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS "https://fredfontes.github.io/ROD/" | grep -q 'assets/index-'; then
+              echo "Site publicado com o bundle do Vite."
+              exit 0
+            fi
+            echo "aguardando CDN ($i/12)..."
+            sleep 10
+          done
+          echo "AVISO: o site ainda não respondeu com o bundle novo." >&2
+          exit 1
