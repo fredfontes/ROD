@@ -16,6 +16,8 @@ import { Hud } from './ui/hud'
 import { TouchControls } from './ui/touch'
 
 type Screen = 'title' | 'story' | 'champ' | 'cars' | 'garage' | 'free' | 'settings' | 'credits' | 'race' | 'pause' | 'results' | 'final'
+/** The credits entry is parked in the menu for now; the screen itself stays wired for later. */
+const CREDITS_VISIBLE = false
 type Mode = { kind: 'champ' } | { kind: 'free'; track: string }
 type Result = { name: string; id: string; isPlayer: boolean; pos: number; time: number; best: number; destroyed: boolean; points: number; color: number }
 
@@ -193,6 +195,8 @@ export class App {
     const free = this.mode.kind === 'free'
     this.demo = false
     const r = new Race(this.lib, def, this.setups(d.car, round, free), { laps: LAPS, demo: false, quality: d.quality, reducedMotion: d.reducedMotion }, this.audio)
+    // Camera rig survives the end of a race and every new start uses the last one chosen.
+    r.camMode = d.camMode
     this.setRace(r)
     this.hud.setTrack(r)
     this.finishTimer = -1
@@ -207,7 +211,10 @@ export class App {
     const inp = this.input
     if (this.screen === 'race') {
       if (inp.consume('pause') || inp.consume('back')) this.pause()
-      if (inp.consume('camera') && this.race) this.race.camMode = (this.race.camMode + 1) % 3
+      if (inp.consume('camera') && this.race) {
+        this.race.camMode = (this.race.camMode + 1) % 3
+        this.save.update({ camMode: this.race.camMode })
+      }
       if (inp.consume('respawn')) this.race?.respawnPlayer()
     } else {
       // menu navigation
@@ -354,7 +361,7 @@ export class App {
             <button class="btn" data-act="garage">Garagem</button>
             <button class="btn" data-act="settings">Configurações</button>
             <button class="btn ghost" data-act="story">História</button>
-            <button class="btn ghost" data-act="credits">Créditos</button>
+            ${CREDITS_VISIBLE ? '<button class="btn ghost" data-act="credits">Créditos</button>' : ''}
             ${installPrompt ? '<button class="btn ghost" data-act="install">Instalar app</button>' : ''}
           </nav>
           <div class="hint">${this.coarse ? 'Toque para escolher' : 'Setas / WASD para navegar &middot; Enter para confirmar &middot; Controle compatível'}</div>

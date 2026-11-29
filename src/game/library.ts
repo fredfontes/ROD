@@ -18,6 +18,12 @@ export const MODELS = {
   box: 'assets/models/ph/utility_box_01.glb',
   generator: 'assets/models/ph/portable_generator.glb',
   propane: 'assets/models/ph/propane_tank.glb',
+  // Heavier scenery pieces: one per theme family, all Light-tier props (~4.5k tris each).
+  crane: 'assets/models/wreck_crane.glb',
+  oreCart: 'assets/models/ore_cart.glb',
+  manifold: 'assets/models/pipe_manifold.glb',
+  ladle: 'assets/models/slag_ladle.glb',
+  pod: 'assets/models/cargo_pod.glb',
 } as const
 export type ModelName = keyof typeof MODELS
 

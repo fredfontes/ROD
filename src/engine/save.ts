@@ -14,6 +14,8 @@ export type SaveData = {
   quality: Quality
   reducedMotion: boolean
   autoThrottle: boolean
+  /** Camera rig (0 chase, 1 far chase, 2 hood) kept between races. */
+  camMode: number
   car: CarId
   scrap: number
   upgrades: Record<CarId, Upgrades>
@@ -30,7 +32,7 @@ export const SAVE_KEY = 'rod.save'
 export function defaultSave(): SaveData {
   return {
     version: 2, musicVolume: 0.6, sfxVolume: 0.85, muted: false, quality: 'high', reducedMotion: false, autoThrottle: true,
-    car: 'sucateiro', scrap: 0,
+    camMode: 0, car: 'sucateiro', scrap: 0,
     upgrades: Object.fromEntries(CARS.map(c => [c.id, noUpgrades()])) as Record<CarId, Upgrades>,
     championship: null, bestRace: {}, bestLap: {}, championsWon: 0, seenIntro: false,
   }
@@ -91,6 +93,7 @@ export function parseSave(raw: string | null): SaveData {
     quality: d.quality === 'low' || d.quality === 'medium' || d.quality === 'high' ? d.quality : base.quality,
     reducedMotion: d.reducedMotion === true,
     autoThrottle: d.autoThrottle !== false,
+    camMode: Math.round(num(d.camMode, 0, 2, 0)),
     car: isCar(d.car) ? d.car : base.car,
     scrap: Math.round(num(d.scrap, 0, 999999, 0)),
     upgrades: Object.fromEntries(CARS.map(c => [c.id, parseUpgrades(ups?.[c.id])])) as Record<CarId, Upgrades>,

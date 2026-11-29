@@ -108,6 +108,13 @@
       "assetType": "image",
       "groupId": "environments"
     },
+    "assets/models/cargo_pod.glb": {
+      "path": "/manus-storage/game/sha256/fb7d13b9a09c11309433546c8c917dc195e6b26895e10b53831f6aa5a3176201.glb",
+      "sha256": "sha256:fb7d13b9a09c11309433546c8c917dc195e6b26895e10b53831f6aa5a3176201",
+      "size": 3320420,
+      "assetType": "model",
+      "groupId": "models"
+    },
     "assets/models/cars-ref/agulha.png": {
       "path": "/manus-storage/game/sha256/2527015aff48b9816297ebf5bd2971166899e2b52afe339066706c807c0347e0.png",
       "sha256": "sha256:2527015aff48b9816297ebf5bd2971166899e2b52afe339066706c807c0347e0",
@@ -189,6 +196,34 @@
       "path": "/manus-storage/game/sha256/2a05a6a6b3e0f293a7ff8e247ed69ffb43e33f0836ed5b5b9a0a12d77d0e4fd4.glb",
       "sha256": "sha256:2a05a6a6b3e0f293a7ff8e247ed69ffb43e33f0836ed5b5b9a0a12d77d0e4fd4",
       "size": 10602924,
+      "assetType": "model",
+      "groupId": "models"
+    },
+    "assets/models/ore_cart.glb": {
+      "path": "/manus-storage/game/sha256/d41d3036681c6750fa500dc13340f0831ce83160fb6e8b9a85baf6ca3dfab2c8.glb",
+      "sha256": "sha256:d41d3036681c6750fa500dc13340f0831ce83160fb6e8b9a85baf6ca3dfab2c8",
+      "size": 3290256,
+      "assetType": "model",
+      "groupId": "models"
+    },
+    "assets/models/pipe_manifold.glb": {
+      "path": "/manus-storage/game/sha256/11bc7d7bc6a84d31e01e1fd294e3a1e440196d01f2d9eea5f96dfd7144fdb388.glb",
+      "sha256": "sha256:11bc7d7bc6a84d31e01e1fd294e3a1e440196d01f2d9eea5f96dfd7144fdb388",
+      "size": 3837696,
+      "assetType": "model",
+      "groupId": "models"
+    },
+    "assets/models/slag_ladle.glb": {
+      "path": "/manus-storage/game/sha256/7286ba4ba26156693f6efd19c4ce9f8e5ac78cf7846ec500f08161a530960290.glb",
+      "sha256": "sha256:7286ba4ba26156693f6efd19c4ce9f8e5ac78cf7846ec500f08161a530960290",
+      "size": 4223364,
+      "assetType": "model",
+      "groupId": "models"
+    },
+    "assets/models/wreck_crane.glb": {
+      "path": "/manus-storage/game/sha256/963151796107b45ddbdfd81074c18a3345909c4f0a62aeb69cf7f234f1bfb724.glb",
+      "sha256": "sha256:963151796107b45ddbdfd81074c18a3345909c4f0a62aeb69cf7f234f1bfb724",
+      "size": 3638808,
       "assetType": "model",
       "groupId": "models"
     },

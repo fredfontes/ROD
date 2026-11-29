@@ -998,6 +998,7 @@ export class World {
       o.position.y = -b.min.y * s
     }
     const w = new THREE.Group()
+    w.name = `prop-${name}`
     w.add(o)
     return w
   }
@@ -1304,7 +1305,10 @@ export class World {
     this.scatter(n(14), 3.2, [4, 15], containerStack, true)
     this.scatter(n(9), 2.6, [5, 18], () => pipeRack(6 + this.rng() * 9), true)
     this.scatter(n(7), 2.4, [4, 13], scrapHeap, false)
+    // Collapsed cranes break the horizon in every circuit, whatever the industry.
+    this.scatter(n(4), 6, [18, 58], ship('crane', 7, null), false)
     if (theme === 'mine') {
+      this.scatter(n(8), 1.8, [5, 24], ship('oreCart', 1.7, null), false)
       this.scatter(n(7), 8, [14, 55], ship('drill', 26, null))
       this.scatter(n(12), 10, [24, 90], () => hall(14 + this.rng() * 10, 9 + this.rng() * 8, 20 + this.rng() * 14, rust))
       this.scatter(n(10), 7, [16, 70], () => box(6 + this.rng() * 8, 4 + this.rng() * 6, 6 + this.rng() * 8, rust), false)
@@ -1312,6 +1316,8 @@ export class World {
       this.scatter(n(14), 12, [26, 62], () => cityTower(12 + this.rng() * 14, 13 + this.rng() * 12, 34 + this.rng() * 44), false)
       this.scatter(n(14), 16, [58, 148], () => cityTower(15 + this.rng() * 18, 16 + this.rng() * 14, 46 + this.rng() * 58), false)
     } else if (theme === 'refinery') {
+      this.scatter(n(8), 2.6, [5, 26], ship('manifold', 2.6, null))
+      this.scatter(n(4), 1.8, [5, 22], ship('oreCart', 1.7, null), false)
       this.scatter(n(18), 9, [12, 80], () => silo(4 + this.rng() * 5, 10 + this.rng() * 18, steel), false)
       this.scatter(n(8), 8, [14, 70], ship('drill', 22, null))
       this.scatter(n(10), 10, [22, 110], () => hall(16, 10, 26, rust))
@@ -1319,6 +1325,8 @@ export class World {
       this.scatter(n(12), 16, [50, 145], () => hall(22 + this.rng() * 18, 18 + this.rng() * 24, 30 + this.rng() * 20, steel), false)
       this.scatter(n(8), 8, [35, 115], () => chimney(2.2 + this.rng() * 1.8, 48 + this.rng() * 38, conc), false)
     } else if (theme === 'foundry') {
+      this.scatter(n(8), 2.8, [5, 24], ship('ladle', 2.6, null), false)
+      this.scatter(n(4), 2.2, [6, 28], ship('manifold', 2.6, null))
       this.scatter(n(12), 6, [14, 90], () => chimney(3 + this.rng() * 2, 30 + this.rng() * 25), false)
       this.scatter(n(12), 12, [20, 110], () => hall(18 + this.rng() * 8, 12 + this.rng() * 6, 28, rust))
       this.scatter(n(8), 6, [12, 45], () => silo(4, 8, rust), false)
@@ -1326,6 +1334,8 @@ export class World {
       this.scatter(n(10), 18, [55, 145], () => hall(24 + this.rng() * 18, 17 + this.rng() * 24, 36 + this.rng() * 22, rust), false)
       this.scatter(n(8), 10, [40, 120], () => silo(5 + this.rng() * 3, 22 + this.rng() * 20, steel), false)
     } else {
+      this.scatter(n(8), 3.2, [7, 36], ship('pod', 3.6, null))
+      this.scatter(n(4), 2.4, [7, 28], ship('manifold', 2.6, null))
       this.scatter(n(10), 14, [20, 110], () => hall(26, 14, 34, steel))
       this.scatter(n(12), 5, [12, 55], () => box(4, 3 + this.rng() * 3, 8, steel))
       this.scatter(n(8), 8, [16, 70], () => silo(5, 14, conc), false)

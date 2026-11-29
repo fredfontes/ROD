@@ -38,3 +38,9 @@ shots/
 /assets/models/cars/tatu.glb
 # Assets restored from assets.lock.json
 /assets/share/logo.png
+# Assets restored from assets.lock.json
+/assets/models/cargo_pod.glb
+/assets/models/ore_cart.glb
+/assets/models/pipe_manifold.glb
+/assets/models/slag_ladle.glb
+/assets/models/wreck_crane.glb
