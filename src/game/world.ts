@@ -4,7 +4,7 @@ import { panoramaIdOf, type TrackDef } from './data'
 import { CRUSHER_HALF_ALONG, type Barrel, type Crusher, type Pickup, type Puddle } from './hazards'
 import type { Library, ModelName } from './library'
 import type { RaceSim } from './sim'
-import { Path, Track } from './track'
+import { Path, Track, yawFromTangent } from './track'
 
 /**
  * Renders one championship track around a RaceSim: road ribbons, barriers, tunnels, ramps,
@@ -924,13 +924,14 @@ export class World {
         this.group.add(sm)
         // warning chevrons before the ramp
         const f = p.frameAt(r.s0 - 0.6)
+        const rampStart = p.frameAt(r.s0)
         const chev = mesh(new THREE.PlaneGeometry(r.lat1 - r.lat0, 1.2), new THREE.MeshStandardMaterial({ map: stripes(), roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }))
         chev.rotation.x = -Math.PI / 2
         const holder = new THREE.Group()
         holder.add(chev)
         const mid = (r.lat0 + r.lat1) / 2
         holder.position.set(f.x + f.rx * mid, f.y + 0.04, f.z + f.rz * mid)
-        holder.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(f.rx, 0, f.rz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(f.tx, 0, f.tz)))
+        holder.rotation.y = yawFromTangent(rampStart)
         this.group.add(holder)
       }
     }

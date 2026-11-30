@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TRACKS } from '../src/game/data'
-import { Track } from '../src/game/track'
+import { Track, yawFromTangent } from '../src/game/track'
 
 describe('track geometry', () => {
   for (const def of TRACKS) {
@@ -64,4 +64,23 @@ describe('track geometry', () => {
       })
     })
   }
+})
+
+describe('yaw from tangent', () => {
+  it('aligns cardinal and diagonal headings with the XZ tangent', () => {
+    for (const tangent of [
+      { tx: 0, tz: 1 },
+      { tx: 1, tz: 0 },
+      { tx: 0, tz: -1 },
+      { tx: -1, tz: 0 },
+      { tx: Math.SQRT1_2, tz: Math.SQRT1_2 },
+      { tx: -Math.SQRT1_2, tz: Math.SQRT1_2 },
+      { tx: Math.SQRT1_2, tz: -Math.SQRT1_2 },
+      { tx: -Math.SQRT1_2, tz: -Math.SQRT1_2 },
+    ]) {
+      const yaw = yawFromTangent(tangent)
+      expect(Math.sin(yaw)).toBeCloseTo(tangent.tx, 10)
+      expect(Math.cos(yaw)).toBeCloseTo(tangent.tz, 10)
+    }
+  })
 })

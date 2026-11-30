@@ -7,6 +7,10 @@ import type { RampDef, TrackDef } from './data'
  */
 
 export type Frame = { x: number; y: number; z: number; tx: number; tz: number; rx: number; rz: number }
+
+export function yawFromTangent(frame: Pick<Frame, 'tx' | 'tz'>) {
+  return Math.atan2(frame.tx, frame.tz)
+}
 export type Projection = Frame & { path: number; s: number; lat: number; beyond: boolean; d2: number }
 
 type Ramp = { s0: number; s1: number; h: number; lat0: number; lat1: number }
