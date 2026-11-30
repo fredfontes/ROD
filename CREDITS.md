@@ -37,6 +37,7 @@ three.js (MIT).
 
 ## Referências de inspiração (nenhum asset/código copiado)
 - POD: Planet of Death (Ubisoft, 1997) — inspiração de gênero.
+- Série MegaRace, especialmente MegaRace 2 — referência para a jogabilidade de corrida arcade em alta velocidade.
 - The Urge for Gas — https://github.com/fredfontes/tufg (autoria de Fred Fontes) — referência de ciclo arcade.
 
 ## Notas de hospedagem

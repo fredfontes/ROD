@@ -1,6 +1,6 @@
 # ROD: Race of Dystopia
 
-Corrida arcade 3D para navegador, inspirada em **POD: Planet of Death** (1997). Um planeta minerador foi
+Corrida arcade 3D para navegador, inspirada em **POD: Planet of Death** (1997) e na série **MegaRace**, especialmente MegaRace 2 na jogabilidade. Um planeta minerador foi
 devastado por um vírus liberado nas minas. Só restou uma nave de resgate com **um único assento livre**, e os
 sobreviventes montam carros com sucata para disputar um campeonato mortal nas pistas abandonadas. Quem vencer
 garante a vaga para escapar.
@@ -101,5 +101,5 @@ depender de CDN externo.
 ## Créditos
 
 Veja [CREDITS.md](CREDITS.md). As texturas são do ambientCG e os modelos de cenário do Poly Haven, todos CC0.
-Os modelos de cenário principais, o áudio e a arte de capa foram gerados para o projeto. O POD: Planet of Death
-e o [tufg](https://github.com/fredfontes/tufg) serviram só de inspiração.
+Os modelos de cenário principais, o áudio e a arte de capa foram gerados para o projeto. POD: Planet of Death,
+a série MegaRace (especialmente MegaRace 2 na jogabilidade) e o [tufg](https://github.com/fredfontes/tufg) serviram só de inspiração.

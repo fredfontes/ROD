@@ -524,7 +524,7 @@ export class App {
       case 'credits':
         html = `<div class="card">
           <h2>Créditos</h2>
-          <p><b>ROD: Race of Dystopia</b> &mdash; inspirado em POD: Planet of Death (Ubisoft, 1997) e no projeto tufg de Fred Fontes.</p>
+          <p><b>ROD: Race of Dystopia</b> &mdash; inspirado em POD: Planet of Death (Ubisoft, 1997), na série MegaRace — especialmente MegaRace 2, pela jogabilidade — e no projeto tufg de Fred Fontes.</p>
           <ul class="credits">
             <li>Motor 3D: three.js (MIT)</li>
             <li>Texturas PBR: ambientCG (CC0) &mdash; Asphalt025C, Metal049A, Concrete034, Ground054, DiamondPlate008C, Rust004</li>
